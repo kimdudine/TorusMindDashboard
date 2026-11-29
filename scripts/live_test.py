@@ -38,14 +38,24 @@ async def main():
     s = serve(); base = f"http://127.0.0.1:{s.server_address[1]}/"
     ok = lambda name, cond: print(("PASS " if cond else "FAIL ") + name)
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path="/usr/bin/google-chrome")
-        # 1. Signed out -> sign-in screen, link request
+        b = await p.chromium.launch()
+        # 1. Signed out -> password sign-in screen; link + reset fallbacks
         pg, errs = await page_for(b, base, "null")
-        ok("sign-in screen shown", await pg.locator("text=Email me a sign-in link").count() == 1)
-        await pg.fill("[name=email]", "Kim@TorusMedicine.com"); await pg.click("text=Email me a sign-in link"); await pg.wait_for_timeout(200)
-        ok("magic link requested (lowercased)", await pg.evaluate("window.__otp") == "kim@torusmedicine.com")
+        ok("password sign-in screen shown", await pg.locator("[name=password]").count() == 1 and await pg.locator("button.primary:has-text('Sign in')").count() == 1)
         await pg.screenshot(path=os.path.join(ROOT, "docs/screenshots/live-signin-1280.png"))
+        await pg.fill("[name=email]", "kim@torusmedicine.com"); await pg.fill("[name=password]", "wrong-test-password"); await pg.click("button.primary"); await pg.wait_for_timeout(200)
+        ok("wrong password shows error", "don’t match a Torus team account" in await pg.inner_text("#err-auth"))
+        await pg.click("text=Email me a sign-in link instead"); await pg.fill("[name=email]", "Kim@TorusMedicine.com"); await pg.click("text=Email me a sign-in link"); await pg.wait_for_timeout(200)
+        ok("magic link requested (lowercased)", await pg.evaluate("window.__otp") == "kim@torusmedicine.com")
+        await pg.click("text=Back to sign-in"); await pg.click("text=Forgot or need to set your password?"); await pg.fill("[name=email]", "kim@torusmedicine.com"); await pg.click("text=Email me a password link"); await pg.wait_for_timeout(200)
+        ok("password link requested", (await pg.evaluate("window.__reset"))[0] == "kim@torusmedicine.com")
+        await pg.click("text=Back to sign-in"); await pg.fill("[name=email]", "kim@torusmedicine.com"); await pg.fill("[name=password]", "test-only-password"); await pg.click("button.primary"); await pg.wait_for_timeout(500)
+        ok("password sign-in opens dashboard", await pg.locator("[name=password]").count() == 0 and await pg.locator("[data-act=sign-out]").count() >= 1)
+        ok("no page errors on sign-in", not errs)
+        await pg.set_viewport_size({"width": 375, "height": 800}); await pg.evaluate("window.__db")
         await pg.close()
+        pg, _ = await page_for(b, base, "null"); await pg.set_viewport_size({"width": 375, "height": 800}); await pg.wait_for_timeout(200)
+        await pg.screenshot(path=os.path.join(ROOT, "docs/screenshots/live-signin-375.png")); await pg.close()
         # 2. Signed in but not on team
         pg, _ = await page_for(b, base, "{user:{email:'stranger@example.com'}}")
         ok("not-on-team message", await pg.locator("text=not on the Torus team list").count() == 1)

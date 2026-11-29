@@ -1,0 +1,606 @@
+/* Torus finish (V9): brand-warm palettes, liquid card surfaces, feathered sacred geometry.
+   Loaded last. Replaces the V8 palette, header art and card-ornament rules.
+   Brand: torusmedicine.com palette (moss shadow, golden haze, bronze soil, solar resin,
+   deep canopy, lunar sage, moon dust). Motion: transform/opacity only, slow, calm. */
+
+/* ---------- 1. Palettes ---------- */
+html[data-theme="torus"][data-appearance="light"] {
+  --bg:#f0ebe3; --surface:#fcfaf6; --surface-2:#fffdf9; --surface-sunken:#f2ece2;
+  --border:#e2d8c8; --border-strong:#cfc1aa; --control-border:#a89b84;
+  --text:#2c2e2a; --text-muted:#5d584e; --text-subtle:#6a6458;
+  --heading:#5a4529; --accent:#4a6457; --accent-hover:#3c5247; --accent-fg:#fffdf8;
+  --accent-soft:#e4eadf; --focus:#4a6457; --highlight:#ffe5bd;
+  --tf-gold:#a37c3f; --tf-gold-soft:rgba(163,124,63,.14);
+  --tf-ink-a:#a37c3f; --tf-ink-b:#4d6d71;
+  --tf-card-a:#fefcf8; --tf-card-b:#f8f3ea; --tf-card-line:#e6dccc;
+  --tf-glow:rgba(255,232,196,.42); --tf-pool:rgba(128,154,140,.11);
+  --tf-shadow:0 1px 0 rgba(255,255,255,.85) inset, 0 12px 32px -16px rgba(103,79,40,.22), 0 2px 6px rgba(103,79,40,.05);
+  --tf-row-alt:rgba(242,235,223,.55); --tf-row-hover:rgba(255,229,189,.32);
+  --tf-geo-opacity:.62; --tf-orn-opacity:.34;
+}
+html[data-theme="torus"][data-appearance="dark"] {
+  --bg:#1d1b17; --surface:#27241f; --surface-2:#2f2b25; --surface-sunken:#211f1a;
+  --border:#3d382f; --border-strong:#544d40; --control-border:#7a715f;
+  --text:#f2eadb; --text-muted:#d0c6b2; --text-subtle:#bfb49f;
+  --heading:#f0d6a3; --accent:#e9d1a0; --accent-hover:#f3dfb6; --accent-fg:#211e19;
+  --accent-soft:#36382c; --focus:#f0d6a3; --highlight:#f0d6a3;
+  --tf-gold:#e2c48c; --tf-gold-soft:rgba(226,196,140,.12);
+  --tf-ink-a:#e7c88f; --tf-ink-b:#9fbcae;
+  --tf-card-a:#2c2924; --tf-card-b:#26231f; --tf-card-line:#3d3830;
+  --tf-glow:rgba(240,214,163,.085); --tf-pool:rgba(128,154,140,.10);
+  --tf-shadow:0 1px 0 rgba(255,240,210,.05) inset, 0 16px 36px -18px rgba(0,0,0,.65), 0 2px 6px rgba(0,0,0,.18);
+  --tf-row-alt:rgba(255,244,222,.025); --tf-row-hover:rgba(240,214,163,.07);
+  --tf-geo-opacity:.5; --tf-orn-opacity:.26;
+}
+
+/* ---------- 2. Canvas, sidebar ---------- */
+html[data-theme="torus"][data-appearance="light"] body { background:var(--bg)!important; color:var(--text); }
+html[data-theme="torus"][data-appearance="dark"] body { background:var(--bg)!important; color:var(--text); }
+html[data-theme="torus"][data-appearance="light"] .main {
+  background:
+    radial-gradient(60% 40% at 92% 0%, rgba(255,232,196,.34), transparent 70%),
+    radial-gradient(50% 45% at 0% 100%, rgba(128,154,140,.12), transparent 70%),
+    linear-gradient(160deg,#f3eee7,#eee8de 60%,#f1ebe2)!important;
+}
+html[data-theme="torus"][data-appearance="dark"] .main {
+  background:
+    radial-gradient(55% 40% at 92% 0%, rgba(240,214,163,.06), transparent 70%),
+    radial-gradient(50% 45% at 0% 100%, rgba(77,109,113,.10), transparent 70%),
+    linear-gradient(160deg,#201e1a,#1c1a16 60%,#1f1d19)!important;
+}
+html[data-theme="torus"][data-appearance="light"] .side {
+  background:linear-gradient(176deg,#435b4d 0%,#34483d 55%,#2e3f35 100%)!important;
+}
+html[data-theme="torus"][data-appearance="dark"] .side {
+  background:linear-gradient(176deg,#272b23 0%,#1f221c 60%,#1b1d18 100%)!important;
+  border-right:1px solid #2f3128!important;
+}
+html[data-theme="torus"][data-appearance] .side .nav a { transition:background-color .2s ease, color .2s ease; }
+html[data-theme="torus"][data-appearance] .side .nav a[aria-current="page"] {
+  background:linear-gradient(100deg,rgba(255,229,189,.22),rgba(255,229,189,.08))!important;
+  border:1px solid rgba(255,229,189,.32)!important; color:#fff7e8!important;
+  box-shadow:inset 3px 0 0 #e9cf9c, 0 6px 18px -10px rgba(0,0,0,.45)!important;
+}
+
+/* ---------- 3. Liquid cards ---------- */
+html[data-theme="torus"][data-appearance="light"] .card:not(.welcome):not(.signin),
+html[data-theme="torus"][data-appearance="dark"] .card:not(.welcome):not(.signin),
+html[data-theme="torus"][data-appearance="light"] .kpi,
+html[data-theme="torus"][data-appearance="dark"] .kpi {
+  background-image:
+    radial-gradient(120% 90% at 0% 0%, var(--tf-glow), transparent 52%),
+    radial-gradient(90% 80% at 100% 100%, var(--tf-pool), transparent 58%),
+    linear-gradient(162deg, var(--tf-card-a), var(--tf-card-b))!important;
+  background-size:100% 100%!important; background-repeat:no-repeat!important; background-position:center!important;
+  background-color:var(--tf-card-b)!important;
+  border:1px solid var(--tf-card-line)!important;
+  box-shadow:var(--tf-shadow)!important;
+}
+html[data-theme="torus"][data-appearance] .card:not(.welcome):not(.signin),
+html[data-theme="torus"][data-appearance] .kpi { position:relative; isolation:isolate; overflow:hidden; }
+/* Liquid rim: a soft light line that runs along the top edge and fades out. */
+html[data-theme="torus"][data-appearance] .torus-ornament-host::after,
+html[data-theme="torus"][data-appearance] .kpi::after {
+  content:""!important; position:absolute!important; inset:0 0 auto 0!important; height:1px!important;
+  width:auto!important; opacity:1!important; transform:none!important;
+  background:linear-gradient(90deg,transparent 4%,rgba(255,236,200,.85) 30%,rgba(255,236,200,.25) 70%,transparent 96%)!important;
+  pointer-events:none!important; z-index:2!important; mask-image:none!important; -webkit-mask-image:none!important;
+}
+html[data-theme="torus"][data-appearance="dark"] .torus-ornament-host::after,
+html[data-theme="torus"][data-appearance="dark"] .kpi::after {
+  background:linear-gradient(90deg,transparent 4%,rgba(240,214,163,.32) 30%,rgba(240,214,163,.06) 70%,transparent 96%)!important;
+}
+html[data-theme="torus"][data-appearance] .card:not(.welcome):not(.signin):not(.torus-card-plain) { transition:box-shadow .3s ease, transform .3s ease; }
+
+/* Card corner geometry: a quarter of a figure peeking in at the top-right corner,
+   feathered into the card so it never sits behind numbers or text. */
+html[data-theme="torus"][data-appearance] .torus-ornament-host > :not(.torus-card-ornament) { position:relative; z-index:1; }
+html[data-theme="torus"][data-appearance] .torus-card-ornament {
+  display:block!important; position:absolute!important; z-index:0!important; pointer-events:none!important;
+  top:-78px!important; right:-78px!important; left:auto!important; bottom:auto!important;
+  width:190px!important; height:190px!important;
+  background:linear-gradient(135deg,var(--tf-ink-a),var(--tf-ink-b))!important;
+  /* Figure intersected with a radial fade centred on the card corner = feathered into the card. */
+  -webkit-mask:var(--orn-mask) center/contain no-repeat, radial-gradient(circle at 50% 50%, #000 0 18%, transparent 60%);
+  -webkit-mask-composite:source-in;
+  mask:var(--orn-mask) center/contain no-repeat, radial-gradient(circle at 50% 50%, #000 0 18%, transparent 60%);
+  mask-composite:intersect;
+  opacity:var(--tf-orn-opacity)!important;
+  transform:rotate(var(--orn-turn,0deg))!important;
+  transition:opacity .6s ease, transform 1.4s cubic-bezier(.2,.7,.2,1)!important;
+  filter:none!important;
+}
+html[data-theme="torus"][data-appearance] .torus-card-ornament::before { content:none!important; }
+html[data-theme="torus"][data-appearance] .torus-card-ornament[data-pattern="flower"] { --orn-mask:url("assets/geo-flower.svg"); }
+html[data-theme="torus"][data-appearance] .torus-card-ornament[data-pattern="metatron"] { --orn-mask:url("assets/geo-metatron.svg"); }
+html[data-theme="torus"][data-appearance] .torus-card-ornament[data-pattern="orbits"] { --orn-mask:url("assets/geo-orbits.svg"); }
+/* Older layers drew squares and wallpaper with card ::before; the corner figure replaces them. */
+html[data-theme="torus"][data-appearance] .torus-ornament-host::before { content:none!important; }
+html[data-theme="torus"][data-appearance] .torus-ornament-host:hover > .torus-card-ornament {
+  opacity:calc(var(--tf-orn-opacity) + .12)!important;
+  transform:rotate(calc(var(--orn-turn,0deg) + 14deg))!important;
+}
+html[data-theme="torus"][data-appearance] .kpi .torus-card-ornament { width:150px!important; height:150px!important; top:-66px!important; right:-66px!important; }
+
+/* ---------- 4. Type: titles, numbers, highlighted facts ---------- */
+html[data-theme="torus"][data-appearance] .card h2,
+html[data-theme="torus"][data-appearance] .settings-card h2 {
+  font-family:var(--font-display)!important; font-weight:400!important;
+  font-size:clamp(17px,1.35vw,20px)!important; letter-spacing:-.005em!important;
+  color:var(--heading)!important; line-height:1.25!important;
+}
+html[data-theme="torus"][data-appearance] .card-head { align-items:baseline; gap:12px; padding-bottom:10px; border-bottom:1px solid color-mix(in srgb, var(--tf-card-line) 80%, transparent); margin-bottom:12px; }
+html[data-theme="torus"][data-appearance] .card-head > a,
+html[data-theme="torus"][data-appearance] .card-head > .muted { font-size:13px!important; }
+html[data-theme="torus"][data-appearance] .card-head > a {
+  color:var(--accent)!important; text-decoration:none!important; font-weight:500!important;
+  border-bottom:1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+}
+html[data-theme="torus"][data-appearance="light"] .card-head > a { color:#3f5a4c!important; }
+html[data-theme="torus"][data-appearance] .card-head > a:hover { border-bottom-color:currentColor; }
+
+html[data-theme="torus"][data-appearance] .kpi { padding:16px 18px 15px!important; }
+html[data-theme="torus"][data-appearance] .kpi > span:first-of-type,
+html[data-theme="torus"][data-appearance] .kpi .label,
+html[data-theme="torus"][data-appearance] .kpi > small:first-child {
+  font-size:12.5px!important; letter-spacing:.01em!important; color:var(--text-muted)!important; font-weight:500!important;
+}
+html[data-theme="torus"][data-appearance] .kpi .num,
+html[data-theme="torus"][data-appearance] .kpi b,
+html[data-theme="torus"][data-appearance] .kpi strong {
+  font-family:var(--font-display)!important; font-weight:300!important;
+  font-size:clamp(30px,2.6vw,38px)!important; line-height:1.05!important; letter-spacing:-.02em!important;
+  color:var(--heading)!important;
+}
+html[data-theme="torus"][data-appearance] .kpi .num.bad { color:#a1412f!important; }
+html[data-theme="torus"][data-appearance="dark"] .kpi .num.bad { color:#f0a88f!important; }
+html[data-theme="torus"][data-appearance] .kpi .num.good { color:#3b6a4c!important; }
+html[data-theme="torus"][data-appearance="dark"] .kpi .num.good { color:#bcd8b0!important; }
+/* Small accent bead under each number: the "highlight" the eye lands on. */
+html[data-theme="torus"][data-appearance] .kpi::before {
+  content:""!important; position:absolute!important; left:18px!important; bottom:0!important; top:auto!important; right:auto!important;
+  width:34px!important; height:2px!important; border-radius:2px!important; opacity:1!important; transform:none!important;
+  background:linear-gradient(90deg,var(--tf-gold),transparent)!important; z-index:2!important;
+  mask-image:none!important; -webkit-mask-image:none!important;
+}
+
+/* Tables: warm header band, quiet zebra, golden hover. */
+html[data-theme="torus"][data-appearance] thead th {
+  background:transparent!important; color:var(--text-muted)!important;
+  font-size:12.5px!important; font-weight:500!important; letter-spacing:.01em!important;
+  border-bottom:1px solid var(--tf-card-line)!important;
+}
+html[data-theme="torus"][data-appearance="light"] thead,
+html[data-theme="torus"][data-appearance="light"] thead tr { background:rgba(242,235,223,.75)!important; }
+html[data-theme="torus"][data-appearance="dark"] thead,
+html[data-theme="torus"][data-appearance="dark"] thead tr { background:rgba(255,244,222,.035)!important; }
+html[data-theme="torus"][data-appearance] tbody tr,
+html[data-theme="torus"][data-appearance] tbody tr:nth-child(odd) { background:transparent!important; }
+html[data-theme="torus"][data-appearance] tbody tr:nth-child(even) { background:var(--tf-row-alt)!important; }
+html[data-theme="torus"][data-appearance] tbody tr:hover { background:var(--tf-row-hover)!important; }
+html[data-theme="torus"][data-appearance] tbody td { border-color:color-mix(in srgb, var(--tf-card-line) 70%, transparent)!important; }
+html[data-theme="torus"][data-appearance] td .person,
+html[data-theme="torus"][data-appearance] td strong,
+html[data-theme="torus"][data-appearance] td b { color:var(--text)!important; font-weight:500!important; }
+
+/* ---------- 5. Page headers ---------- */
+html[data-theme="torus"][data-appearance="light"] .top,
+html[data-theme="torus"][data-appearance="light"] .cal-header,
+html[data-theme="torus"][data-appearance="light"] .settings-page-intro {
+  background:
+    radial-gradient(70% 120% at 100% 0%, rgba(255,229,189,.55), transparent 60%),
+    linear-gradient(112deg,#fdfaf4 0%,#f8f2e7 55%,#f2eadc 100%)!important;
+  border:1px solid var(--tf-card-line)!important; box-shadow:var(--tf-shadow)!important;
+}
+html[data-theme="torus"][data-appearance="dark"] .top,
+html[data-theme="torus"][data-appearance="dark"] .cal-header,
+html[data-theme="torus"][data-appearance="dark"] .settings-page-intro {
+  background:
+    radial-gradient(70% 120% at 100% 0%, rgba(240,214,163,.09), transparent 60%),
+    linear-gradient(112deg,#2d2a24 0%,#28251f 58%,#2a2820 100%)!important;
+  border:1px solid var(--tf-card-line)!important; box-shadow:var(--tf-shadow)!important;
+}
+html[data-theme="torus"][data-appearance] .top,
+html[data-theme="torus"][data-appearance] .cal-header,
+html[data-theme="torus"][data-appearance] .settings-page-intro { position:relative; isolation:isolate; overflow:hidden; --px:0; --py:0; }
+html[data-theme="torus"][data-appearance] .top h1,
+html[data-theme="torus"][data-appearance] .cal-header h1,
+html[data-theme="torus"][data-appearance] .cal-header h2,
+html[data-theme="torus"][data-appearance] .settings-page-intro h1 { color:var(--heading)!important; font-weight:300!important; }
+html[data-theme="torus"][data-appearance] .top p.muted,
+html[data-theme="torus"][data-appearance] .top [data-subtitle],
+html[data-theme="torus"][data-appearance] .settings-page-intro p { color:var(--text-muted)!important; font-size:14px!important; line-height:1.55!important; }
+
+html[data-theme="torus"][data-appearance] .top > .brand-header-media,
+html[data-theme="torus"][data-appearance] .cal-header > .brand-header-media,
+html[data-theme="torus"][data-appearance] .settings-page-intro > .brand-header-media {
+  position:absolute!important; inset:0!important; width:auto!important; min-width:0!important; height:auto!important;
+  z-index:0!important; opacity:1!important; overflow:hidden!important; border-radius:inherit;
+  -webkit-mask-image:none!important; mask-image:none!important; pointer-events:none!important;
+}
+html[data-theme="torus"][data-appearance] .top > :not(.brand-header-media),
+html[data-theme="torus"][data-appearance] .cal-header > :not(.brand-header-media),
+html[data-theme="torus"][data-appearance] .settings-page-intro > :not(.brand-header-media) { position:relative; z-index:1; }
+
+/* Corner figure (top-right): feathered, embossed, turning very slowly. */
+html[data-theme="torus"][data-appearance] .brand-header-media::before {
+  content:""!important; position:absolute!important; inset:auto!important;
+  top:-118px!important; right:-112px!important; width:340px!important; height:340px!important; margin-top:0!important;
+  background:linear-gradient(140deg,var(--tf-ink-a),var(--tf-ink-b))!important;
+  -webkit-mask:var(--tf-head-geo) center/contain no-repeat, radial-gradient(circle at 50% 50%, #000 0 30%, rgba(0,0,0,.35) 52%, transparent 70%);
+  -webkit-mask-composite:source-in;
+  mask:var(--tf-head-geo) center/contain no-repeat, radial-gradient(circle at 50% 50%, #000 0 30%, rgba(0,0,0,.35) 52%, transparent 70%);
+  mask-composite:intersect;
+  opacity:var(--tf-geo-opacity)!important; filter:none!important;
+  translate:calc(var(--px) * -7px) calc(var(--py) * -5px);
+  transition:translate .9s cubic-bezier(.2,.7,.2,1);
+  animation:tf-turn 260s linear infinite, tf-breathe 11s ease-in-out infinite;
+}
+/* Second, quieter figure peeking from the bottom-left corner, counter-turning. */
+html[data-theme="torus"][data-appearance] .brand-header-media::after {
+  content:""!important; position:absolute!important; inset:auto!important;
+  left:-96px!important; bottom:-120px!important; width:230px!important; height:230px!important;
+  background:linear-gradient(140deg,var(--tf-ink-b),var(--tf-ink-a))!important;
+  -webkit-mask:var(--tf-head-geo-2) center/contain no-repeat, radial-gradient(circle at 50% 50%, #000 0 25%, transparent 66%);
+  -webkit-mask-composite:source-in;
+  mask:var(--tf-head-geo-2) center/contain no-repeat, radial-gradient(circle at 50% 50%, #000 0 25%, transparent 66%);
+  mask-composite:intersect;
+  opacity:calc(var(--tf-geo-opacity) * .5)!important; filter:none!important;
+  animation:tf-turn-back 320s linear infinite;
+}
+/* Photo triangle in the free band between the title and the buttons. */
+html[data-theme="torus"][data-appearance] .brand-header-media > .brand-header-triangle {
+  position:absolute!important; left:var(--tri-x,60%)!important; right:auto!important; top:50%!important; bottom:auto!important;
+  width:var(--tri-size,170px)!important; height:calc(var(--tri-size,170px) * .92)!important; margin-top:calc(var(--tri-size,170px) * -.46)!important;
+  background-image:var(--header-photo)!important; background-size:cover!important; background-position:center!important;
+  clip-path:var(--header-orientation)!important;
+  -webkit-mask-image:linear-gradient(180deg,#000 38%,rgba(0,0,0,.42) 100%);
+  mask-image:linear-gradient(180deg,#000 38%,rgba(0,0,0,.42) 100%);
+  filter:sepia(.18) saturate(.82) contrast(1.02) brightness(1.03)!important;
+  opacity:.8!important; box-shadow:none!important; overflow:hidden;
+  transform:rotate(var(--header-tilt,0deg))!important;
+  translate:calc(var(--px) * 6px) calc(var(--py) * 4px);
+  transition:translate .9s cubic-bezier(.2,.7,.2,1), opacity .5s ease!important;
+  animation:none!important;
+}
+html[data-theme="torus"][data-appearance="dark"] .brand-header-media > .brand-header-triangle {
+  opacity:.7!important; filter:sepia(.25) saturate(.75) brightness(.9) contrast(1.06)!important;
+}
+html[data-theme="torus"][data-appearance] [data-tri="corner"] > .brand-header-media > .brand-header-triangle { opacity:.45!important; }
+/* Sacred emblem over the photo triangle (drawn by torus-finish.js). Same box and tilt as the photo. */
+html[data-theme="torus"][data-appearance] .brand-header-triangle::after {
+  content:""; position:absolute; inset:0 -100%; pointer-events:none;
+  background:linear-gradient(105deg,transparent 42%,rgba(255,244,222,.55) 50%,transparent 58%);
+  transform:translateX(-60%); animation:tf-sheen 11s ease-in-out infinite 2s;
+}
+html[data-theme="torus"][data-appearance] .brand-header-tri-line {
+  position:absolute; left:var(--tri-x,60%); top:50%; pointer-events:none;
+  width:var(--tri-size,170px); height:calc(var(--tri-size,170px) * .92); margin-top:calc(var(--tri-size,170px) * -.46);
+  transform:rotate(var(--header-tilt,0deg)); color:var(--tf-gold);
+  translate:calc(var(--px) * 6px) calc(var(--py) * 4px); transition:translate .9s cubic-bezier(.2,.7,.2,1);
+}
+html[data-theme="torus"][data-appearance] .brand-header-tri-line svg { width:100%; height:100%; display:block; overflow:visible; }
+html[data-theme="torus"][data-appearance] .brand-header-tri-line svg * { vector-effect:non-scaling-stroke; fill:none; stroke:currentColor; }
+.tf-em-rim { stroke-width:1.3; opacity:.9; }
+.tf-em-twin polygon { stroke-width:.9; opacity:.5; }
+.tf-em-twin { animation:tf-twin 90s linear infinite; }
+.tf-em-ring { stroke-width:.8; opacity:.32; stroke-dasharray:1 5; transform-box:fill-box; transform-origin:center; animation:tf-turn-back 140s linear infinite; }
+.tf-em-glow { fill:currentColor!important; stroke:none!important; opacity:.18; transform-box:fill-box; transform-origin:center; animation:tf-seed 7s ease-in-out infinite; }
+.tf-em-seed, .tf-em-dot { fill:currentColor!important; stroke:none!important; opacity:.9; }
+html[data-theme="torus"][data-appearance="dark"] .brand-header-tri-line { color:#ecd09a; }
+html[data-theme="torus"][data-appearance] [data-tri="corner"] .brand-header-tri-line { opacity:.6; }
+@keyframes tf-sheen { 0%,55% { transform:translateX(-60%); } 80%,100% { transform:translateX(60%); } }
+@keyframes tf-twin { to { rotate:360deg; } }
+@keyframes tf-seed { 0%,100% { opacity:.12; scale:.8; } 50% { opacity:.3; scale:1.25; } }
+
+/* Per-page figures (the photo and orientation still come from the page theme). */
+html[data-theme="torus"] { --tf-head-geo:url("assets/geo-flower.svg"); --tf-head-geo-2:url("assets/geo-metatron.svg"); }
+html[data-theme="torus"][data-screen="patients"],
+html[data-theme="torus"][data-screen="events"],
+html[data-theme="torus"][data-screen="event"],
+html[data-theme="torus"][data-screen="setup"] { --tf-head-geo:url("assets/geo-metatron.svg"); --tf-head-geo-2:url("assets/geo-flower.svg"); }
+html[data-theme="torus"][data-screen="pipeline"],
+html[data-theme="torus"][data-screen="sources"] { --tf-head-geo:url("assets/geo-orbits.svg"); --tf-head-geo-2:url("assets/geo-flower.svg"); }
+
+@keyframes tf-turn { to { rotate:360deg; } }
+@keyframes tf-turn-back { to { rotate:-360deg; } }
+@keyframes tf-breathe { 0%,100% { scale:1; } 50% { scale:1.035; } }
+@keyframes tf-sway { 0%,100% { rotate:-2.5deg; } 50% { rotate:2.5deg; } }
+
+/* ---------- 6. Today hero ---------- */
+html[data-theme="torus"][data-appearance] .today-hero .geometry-caption { display:none!important; }
+html[data-theme="torus"][data-appearance] .today-hero h1 { letter-spacing:-.015em; }
+html[data-theme="torus"][data-appearance="dark"] .welcome.today-hero {
+  background:
+    radial-gradient(60% 90% at 78% 40%, rgba(240,214,163,.12), transparent 65%),
+    linear-gradient(118deg,#2b3a31 0%,#243128 55%,#1f2a23 100%)!important;
+  border-color:#3d4a3f!important;
+}
+html[data-theme="torus"][data-appearance="light"] .welcome.today-hero {
+  background:
+    radial-gradient(60% 90% at 78% 40%, rgba(255,229,189,.22), transparent 65%),
+    linear-gradient(118deg,#4a6457 0%,#3f5a4c 55%,#344b40 100%)!important;
+}
+
+/* ---------- 7. Chips and status: readable, warm ---------- */
+html[data-theme="torus"][data-appearance] .chip { font-weight:500!important; letter-spacing:.005em; }
+html[data-theme="torus"][data-appearance="dark"] .chip.danger { background:rgba(214,120,96,.18)!important; color:#f3b8a6!important; border-color:rgba(214,120,96,.35)!important; }
+html[data-theme="torus"][data-appearance="dark"] .chip.warning { background:rgba(226,184,110,.16)!important; color:#f1d29a!important; border-color:rgba(226,184,110,.32)!important; }
+html[data-theme="torus"][data-appearance="dark"] .chip.success { background:rgba(150,190,140,.15)!important; color:#c8e0bd!important; border-color:rgba(150,190,140,.3)!important; }
+
+/* ---------- 8. Phones ---------- */
+@media (max-width:760px) {
+  html[data-theme="torus"][data-appearance] .brand-header-media::before { width:200px!important; height:200px!important; top:-110px!important; right:-110px!important; opacity:calc(var(--tf-geo-opacity) * .7)!important; }
+  html[data-theme="torus"][data-appearance] .brand-header-media::after { display:none!important; }
+  html[data-theme="torus"][data-appearance] [data-tri] > .brand-header-media > .brand-header-triangle { top:12px!important; margin-top:0!important; opacity:.7!important; animation:none; }
+  html[data-theme="torus"][data-appearance] [data-tri] .brand-header-tri-line { top:12px!important; margin-top:0!important; }
+  html[data-theme="torus"][data-appearance] [data-tri="hidden"] > .brand-header-media > .brand-header-triangle,
+  html[data-theme="torus"][data-appearance] [data-tri="hidden"] .brand-header-tri-line { display:none!important; }
+  html[data-theme="torus"][data-appearance] .torus-card-ornament { width:150px!important; height:150px!important; top:-64px!important; right:-64px!important; }
+}
+
+/* ---------- 9. Reduced motion ---------- */
+html[data-motion="reduced"] .brand-header-media::before,
+html[data-motion="reduced"] .brand-header-media::after,
+html[data-motion="reduced"] .brand-header-triangle,
+html[data-motion="reduced"] .brand-header-tri-line, html[data-motion="reduced"] .brand-header-tri-line *, html[data-motion="reduced"] .brand-header-triangle::after { animation:none!important; translate:none!important; }
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="torus"][data-appearance] .brand-header-media::before,
+  html[data-theme="torus"][data-appearance] .brand-header-media::after,
+  html[data-theme="torus"][data-appearance] .brand-header-triangle,
+  html[data-theme="torus"][data-appearance] .brand-header-tri-line,
+  html[data-theme="torus"][data-appearance] .torus-card-ornament,
+  .brand-header-tri-line *, html[data-theme="torus"][data-appearance] .brand-header-triangle::after { animation:none!important; transition:none!important; translate:none!important; }
+}
+
+/* ---------- 10. Role remap: panels, fields, quiet buttons, chips (both themes) ----------
+   Earlier layers hard-coded mint (day) and forest green (night) on these parts.
+   Map them by role onto the warm palette so every page reads as one system. */
+html[data-theme="torus"] { --tf-panel:var(--surface-sunken); --tf-panel-line:var(--tf-card-line); }
+html[data-theme="torus"][data-appearance="light"] { --tf-panel:#f4eee4; --tf-field:#fffdf9; --tf-field-line:#d7cbb7; --tf-quiet:#f7f1e6; --tf-quiet-line:#ddd0bb; --tf-chip:#f1eadf; --tf-chip-line:#e0d4c1; --tf-grid-line:#e6dccd; }
+html[data-theme="torus"][data-appearance="dark"]  { --tf-panel:#23211c; --tf-field:#1f1d19; --tf-field-line:#4d473b; --tf-quiet:#332f28; --tf-quiet-line:#544d40; --tf-chip:rgba(255,244,222,.06); --tf-chip-line:rgba(255,244,222,.13); --tf-grid-line:#3a352c; }
+
+html[data-theme="torus"][data-appearance] .cal-day-panel, html[data-theme="torus"][data-appearance] .cal-month-panel, html[data-theme="torus"][data-appearance] .cal-tools,
+html[data-theme="torus"][data-appearance] .cal-period-bar, html[data-theme="torus"][data-appearance] .cal-seg, html[data-theme="torus"][data-appearance] .cal-month-nav,
+html[data-theme="torus"][data-appearance] .event-accordion-content, html[data-theme="torus"][data-appearance] .event-accordion-linked,
+html[data-theme="torus"][data-appearance] .pipeline-bulk, html[data-theme="torus"][data-appearance] .pipeline-toolbar, html[data-theme="torus"][data-appearance] .pipeline-stage-tabs,
+html[data-theme="torus"][data-appearance] .settings-tokens, html[data-theme="torus"][data-appearance] details.settings-choice,
+html[data-theme="torus"][data-appearance] .today-mini-month-actions {
+  background:var(--tf-panel)!important; background-image:none!important; border-color:var(--tf-panel-line)!important;
+}
+html[data-theme="torus"][data-appearance] .cal-day-panel { background-image:radial-gradient(100% 60% at 0% 0%, var(--tf-glow), transparent 60%)!important; box-shadow:var(--tf-shadow)!important; }
+html[data-theme="torus"][data-appearance] .cal-grid { background:var(--tf-grid-line)!important; }
+html[data-theme="torus"][data-appearance] .cal-weekday { background:var(--tf-panel)!important; color:var(--text-muted)!important; }
+html[data-theme="torus"][data-appearance] .cal-cell { background:var(--surface-2)!important; background-image:none!important; }
+html[data-theme="torus"][data-appearance="dark"] .cal-cell { background:#29261f!important; }
+html[data-theme="torus"][data-appearance] .cal-cell.is-outside { background:var(--tf-panel)!important; opacity:.8; }
+html[data-theme="torus"][data-appearance] .cal-cell.is-today,
+html[data-theme="torus"][data-appearance] .cal-cell.is-today.is-selected,
+html[data-theme="torus"][data-appearance] .cal-cell.is-selected {
+  background:linear-gradient(160deg, color-mix(in srgb, var(--highlight) 38%, var(--surface-2)), var(--surface-2))!important;
+  box-shadow:inset 0 0 0 1.5px var(--tf-gold)!important;
+}
+html[data-theme="torus"][data-appearance="dark"] .cal-cell.is-today,
+html[data-theme="torus"][data-appearance="dark"] .cal-cell.is-today.is-selected,
+html[data-theme="torus"][data-appearance="dark"] .cal-cell.is-selected { background:linear-gradient(160deg,#3a3326,#2b271f)!important; }
+
+/* Today's mini calendar */
+html[data-theme="torus"][data-appearance] .today-day,
+html[data-theme="torus"][data-appearance] .today-day.has-items,
+html[data-theme="torus"][data-appearance] .today-day.is-outside,
+html[data-theme="torus"][data-appearance] .today-day.is-outside.has-items { background:var(--surface-2)!important; border-color:var(--tf-card-line)!important; color:var(--text)!important; }
+html[data-theme="torus"][data-appearance="dark"] .today-day,
+html[data-theme="torus"][data-appearance="dark"] .today-day.has-items { background:#2e2a23!important; }
+html[data-theme="torus"][data-appearance] .today-day.is-outside { opacity:.55; }
+html[data-theme="torus"][data-appearance] .today-day.is-today,
+html[data-theme="torus"][data-appearance] .today-day.is-today.has-items { background:var(--accent)!important; color:var(--accent-fg)!important; border-color:var(--accent)!important; box-shadow:0 4px 14px -6px color-mix(in srgb, var(--accent) 70%, transparent)!important; }
+html[data-theme="torus"][data-appearance] .today-day.is-today .today-day-number { background:transparent!important; color:inherit!important; }
+html[data-theme="torus"][data-appearance] .today-day-number { background:transparent!important; }
+
+/* Fields */
+html[data-theme="torus"][data-appearance] .field, html[data-theme="torus"][data-appearance] select.field, html[data-theme="torus"][data-appearance] input.field,
+html[data-theme="torus"][data-appearance] .pipeline-toolbar select, html[data-theme="torus"][data-appearance] .pipeline-toolbar input,
+html[data-theme="torus"][data-appearance] .pipeline-bulk select, html[data-theme="torus"][data-appearance] .main input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html[data-theme="torus"][data-appearance] .main select, html[data-theme="torus"][data-appearance] .main textarea, html[data-theme="torus"][data-appearance] .drawer input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="torus"][data-appearance] .drawer select, html[data-theme="torus"][data-appearance] .drawer textarea {
+  background-color:var(--tf-field)!important; border:1px solid var(--tf-field-line)!important; color:var(--text)!important;
+}
+html[data-theme="torus"][data-appearance] .main input::placeholder, html[data-theme="torus"][data-appearance] .drawer input::placeholder { color:var(--text-subtle)!important; opacity:.85; }
+
+/* Quiet (secondary) buttons */
+html[data-theme="torus"][data-appearance] .btn:not(.primary):not(.danger), html[data-theme="torus"][data-appearance] .cal-export, html[data-theme="torus"][data-appearance] .pipeline-clear,
+html[data-theme="torus"][data-appearance] .today-mini-month-btn, html[data-theme="torus"][data-appearance] .pipeline-stage-tab, html[data-theme="torus"][data-appearance] .cal-add-day {
+  background:var(--tf-quiet)!important; background-image:none!important; border:1px solid var(--tf-quiet-line)!important; color:var(--text)!important;
+}
+html[data-theme="torus"][data-appearance] .btn:not(.primary):not(.danger):hover, html[data-theme="torus"][data-appearance] .cal-export:hover, html[data-theme="torus"][data-appearance] .pipeline-clear:hover,
+html[data-theme="torus"][data-appearance] .today-mini-month-btn:hover, html[data-theme="torus"][data-appearance] .pipeline-stage-tab:hover, html[data-theme="torus"][data-appearance] .cal-add-day:hover {
+  border-color:var(--tf-gold)!important; background:color-mix(in srgb, var(--highlight) 22%, var(--tf-quiet))!important;
+}
+html[data-theme="torus"][data-appearance] .pipeline-stage-tab[aria-pressed="true"], html[data-theme="torus"][data-appearance] .pipeline-stage-tab.is-active,
+html[data-theme="torus"][data-appearance] .pipeline-stage-tab[aria-selected="true"] { background:var(--accent)!important; color:var(--accent-fg)!important; border-color:var(--accent)!important; }
+html[data-theme="torus"][data-appearance] .cal-add-day { border-style:dashed!important; }
+
+/* Neutral chips (activity names, info); status chips keep their meaning colors. */
+html[data-theme="torus"][data-appearance] .chip:not(.danger):not(.warning):not(.success) {
+  background:var(--tf-chip)!important; border:1px solid var(--tf-chip-line)!important; color:var(--text)!important;
+}
+html[data-theme="torus"][data-appearance] .settings-count, html[data-theme="torus"][data-appearance] .settings-status { background:var(--tf-chip)!important; border:1px solid var(--tf-chip-line)!important; color:var(--text)!important; }
+html[data-theme="torus"][data-appearance] .settings-status.online::before { background:#7fae86!important; }
+
+/* Meters and bars: warm tracks, brand fills. */
+html[data-theme="torus"][data-appearance] .meter, html[data-theme="torus"][data-appearance] .bar-track { background:color-mix(in srgb, var(--tf-card-line) 75%, transparent)!important; }
+html[data-theme="torus"][data-appearance="dark"] .meter, html[data-theme="torus"][data-appearance="dark"] .bar-track { background:rgba(255,244,222,.08)!important; }
+html[data-theme="torus"][data-appearance] .meter > *, html[data-theme="torus"][data-appearance] .score .meter span { background:linear-gradient(90deg,var(--accent),color-mix(in srgb, var(--accent) 60%, var(--tf-gold)))!important; }
+html[data-theme="torus"][data-appearance] .meter.met > *, html[data-theme="torus"][data-appearance] .meter.met span { background:linear-gradient(90deg,#4a6457,#7a9a74)!important; }
+html[data-theme="torus"][data-appearance="dark"] .meter > *, html[data-theme="torus"][data-appearance="dark"] .meter.met > * { background:linear-gradient(90deg,#9fbf9a,#e2c48c)!important; }
+
+/* ROI summary stat boxes */
+html[data-theme="torus"][data-appearance] .roi-summary > * { background:var(--tf-panel)!important; background-image:radial-gradient(120% 90% at 0% 0%, var(--tf-glow), transparent 60%)!important; border:1px solid var(--tf-card-line)!important; }
+html[data-theme="torus"][data-appearance] .roi-summary b, html[data-theme="torus"][data-appearance] .roi-summary strong, html[data-theme="torus"][data-appearance] .roi-summary .num { color:var(--heading)!important; font-family:var(--font-display)!important; font-weight:300!important; }
+html[data-theme="torus"][data-appearance] summary { background:transparent!important; }
+html[data-theme="torus"][data-appearance] .roi-more summary, html[data-theme="torus"][data-appearance] .roi-more > summary { background:var(--tf-quiet)!important; border:1px solid var(--tf-quiet-line)!important; color:var(--text)!important; }
+html[data-theme="torus"][data-appearance] .event-accordion td, html[data-theme="torus"][data-appearance] td { background-color:transparent!important; }
+
+html[data-theme="torus"][data-appearance] .cal-seg button, html[data-theme="torus"][data-appearance] .cal-period-bar button { background:transparent!important; color:var(--text)!important; border-color:var(--tf-quiet-line)!important; }
+html[data-theme="torus"][data-appearance] .cal-seg button:hover, html[data-theme="torus"][data-appearance] .cal-period-bar button:hover { background:color-mix(in srgb, var(--highlight) 20%, transparent)!important; }
+html[data-theme="torus"][data-appearance] .cal-seg button[aria-pressed="true"] { background:var(--accent)!important; color:var(--accent-fg)!important; }
+html[data-theme="torus"][data-appearance] .cal-period-bar strong { color:var(--heading)!important; }
+html[data-theme="torus"][data-appearance] .event-detail-row > td { background:var(--tf-panel)!important; }
+html[data-theme="torus"][data-appearance] .cal-day-panel h3 { color:var(--heading)!important; }
+/* Pipeline overview stats: same liquid surface as KPIs, numbers in the display face. */
+html[data-theme="torus"][data-appearance] .pipeline-overview > div {
+  background-image:radial-gradient(120% 90% at 0% 0%, var(--tf-glow), transparent 55%), linear-gradient(162deg,var(--tf-card-a),var(--tf-card-b))!important;
+  background-color:var(--tf-card-b)!important; border:1px solid var(--tf-card-line)!important; box-shadow:var(--tf-shadow)!important;
+}
+html[data-theme="torus"][data-appearance] .pipeline-overview small { color:var(--text-muted)!important; font-size:12.5px!important; }
+html[data-theme="torus"][data-appearance] .pipeline-overview strong { color:var(--heading)!important; font-family:var(--font-display)!important; font-weight:300!important; font-size:clamp(28px,2.4vw,34px)!important; }
+
+/* ---------- 11. Today hero: room for the torus, controls that never cover it ---------- */
+html[data-theme="torus"][data-appearance] .welcome.today-hero { min-height:236px!important; align-items:stretch!important; grid-template-columns:minmax(0,1fr) minmax(300px,36%)!important; }
+html[data-theme="torus"][data-appearance] .welcome.today-hero > div:first-child { align-self:center; }
+html[data-theme="torus"][data-appearance] .today-hero .torus-field { height:auto!important; min-height:210px!important; align-self:stretch!important; margin:-8px 0!important; }
+html[data-theme="torus"][data-appearance] .today-hero .torus-field__attribution,
+html[data-theme="torus"][data-appearance] .today-hero .geometry-caption { display:none!important; }
+html[data-theme="torus"][data-appearance] .today-hero .torus-field__toolbar { bottom:2px!important; top:auto!important; left:50%!important; right:auto!important; transform:translateX(-50%)!important;
+  background:rgba(24,30,26,.42)!important; border:1px solid rgba(255,229,189,.22)!important; backdrop-filter:blur(6px); }
+html[data-theme="torus"][data-appearance] .today-hero .torus-field__motion-toggle { top:2px!important; right:2px!important; background:rgba(24,30,26,.42)!important; border:1px solid rgba(255,229,189,.22)!important; color:#f6ead2!important; }
+html[data-theme="torus"][data-appearance="dark"] .today-hero .btn.primary,
+html[data-theme="torus"][data-appearance="dark"] .today-hero a.btn:first-child { background:#e9d1a0!important; color:#211e19!important; border-color:#e9d1a0!important; }
+@media (max-width:760px) {
+  html[data-theme="torus"][data-appearance] .welcome.today-hero { grid-template-columns:1fr!important; }
+  html[data-theme="torus"][data-appearance] .today-hero .torus-field { min-height:200px!important; margin:6px 0 4px!important; }
+}
+
+/* Empty states: the figure sits above the sentence, never behind it. */
+html[data-theme="torus"][data-appearance] .state { background-position:50% 10px!important; background-size:96px 96px!important; padding-top:118px!important; background-image:none!important; position:relative; }
+html[data-theme="torus"][data-appearance] .state::before { content:""; position:absolute; top:14px; left:50%; width:92px; height:92px; margin-left:-46px;
+  background:linear-gradient(140deg,var(--tf-ink-a),var(--tf-ink-b)); -webkit-mask:url("assets/geo-flower.svg") center/contain no-repeat; mask:url("assets/geo-flower.svg") center/contain no-repeat; opacity:.45; }
+
+/* Table cards scroll sideways instead of clipping; tighter cells below 1440 so they fit. */
+html[data-theme="torus"][data-appearance] .card.table-wrap,
+html[data-theme="torus"][data-appearance] .card.torus-card-plain { overflow-x:auto!important; overflow-y:visible!important; }
+@media (max-width:1439px) and (min-width:761px) {
+  html[data-theme="torus"][data-appearance] .table-wrap th,
+  html[data-theme="torus"][data-appearance] .table-wrap td { padding-left:11px!important; padding-right:11px!important; }
+}
+/* Theme switch: a quiet, clearly visible pill in both themes. */
+html[data-theme="torus"][data-appearance] .theme-switch {
+  background:var(--tf-quiet)!important; color:var(--text)!important; border:1px solid var(--tf-quiet-line)!important; box-shadow:none!important; opacity:1!important;
+}
+html[data-theme="torus"][data-appearance] .theme-switch:hover { border-color:var(--tf-gold)!important; }
+html[data-theme="torus"][data-appearance] .today-hero .theme-switch { background:rgba(255,248,232,.1)!important; color:#f6ead2!important; border-color:rgba(255,229,189,.3)!important; }
+html[data-theme="torus"][data-appearance] .top .theme-switch,
+html[data-theme="torus"][data-appearance] .cal-header .theme-switch,
+html[data-theme="torus"][data-appearance] .cal-header .page-theme-slot .theme-switch,
+html[data-theme="torus"][data-appearance] .settings-page-controls .theme-switch {
+  background:var(--tf-quiet)!important; color:var(--text)!important; border-color:var(--tf-quiet-line)!important; box-shadow:none!important;
+}
+html[data-theme="torus"][data-appearance] .top p,
+html[data-theme="torus"][data-appearance] .cal-header p,
+html[data-theme="torus"][data-appearance] .settings-page-intro p { color:var(--text-muted)!important; }
+
+
+/* ---------- 12. Drawers and pop-ups: one warm system for every form ---------- */
+html[data-theme="torus"][data-appearance] .drawer {
+  background:rgba(38,32,24,.34)!important; backdrop-filter:blur(3px) saturate(.9)!important; -webkit-backdrop-filter:blur(3px) saturate(.9)!important;
+}
+html[data-theme="torus"][data-appearance="dark"] .drawer { background:rgba(10,9,7,.5)!important; }
+html[data-theme="torus"][data-appearance] .drawer-panel,
+html[data-theme="torus"][data-appearance] .drawer-panel[data-panel-type] {
+  position:relative; isolation:isolate; padding:28px 28px 0!important; gap:18px!important;
+  background:
+    radial-gradient(90% 40% at 100% 0%, var(--tf-glow), transparent 60%),
+    linear-gradient(172deg, var(--tf-card-a), var(--tf-card-b))!important;
+  background-color:var(--tf-card-b)!important; color:var(--text)!important;
+  border-left:1px solid var(--tf-card-line)!important; border-radius:22px 0 0 22px;
+  box-shadow:-28px 0 70px -20px rgba(40,30,18,.35)!important;
+}
+html[data-theme="torus"][data-appearance="dark"] .drawer-panel,
+html[data-theme="torus"][data-appearance="dark"] .drawer-panel[data-panel-type] { box-shadow:-28px 0 70px -20px rgba(0,0,0,.7)!important; }
+/* Corner figure + small triangle emblem at the top of every drawer. */
+html[data-theme="torus"][data-appearance] .drawer-panel::before {
+  content:""; position:absolute; top:-120px; right:-120px; width:300px; height:300px; pointer-events:none; z-index:0;
+  background:linear-gradient(140deg,var(--tf-ink-a),var(--tf-ink-b));
+  -webkit-mask:url("assets/geo-flower.svg") center/contain no-repeat, radial-gradient(circle, #000 0 28%, transparent 68%); -webkit-mask-composite:source-in;
+  mask:url("assets/geo-flower.svg") center/contain no-repeat, radial-gradient(circle, #000 0 28%, transparent 68%); mask-composite:intersect;
+  opacity:var(--tf-geo-opacity); animation:tf-turn 260s linear infinite;
+}
+html[data-theme="torus"][data-appearance] .drawer-panel::after {
+  content:""; position:absolute; top:30px; right:30px; width:44px; height:40px; pointer-events:none; z-index:0;
+  background:linear-gradient(160deg,var(--tf-gold),color-mix(in srgb,var(--tf-gold) 30%,transparent));
+  clip-path:polygon(50% 0,100% 100%,0 100%); opacity:.28;
+}
+html[data-theme="torus"][data-appearance] .drawer-panel > * { position:relative; z-index:1; }
+/* Heads: kicker, title, one-line purpose, hairline below. Works for every drawer, headed or not. */
+html[data-theme="torus"][data-appearance] .partner-drawer-head,
+html[data-theme="torus"][data-appearance] .event-drawer-head {
+  background:transparent!important; border:0!important; border-bottom:1px solid var(--tf-card-line)!important; border-radius:0!important;
+  padding:0 64px 16px 0!important; margin:0!important; box-shadow:none!important;
+}
+html[data-theme="torus"][data-appearance] .partner-drawer-head::after,
+html[data-theme="torus"][data-appearance] .event-drawer-head::after { content:none!important; }
+html[data-theme="torus"][data-appearance] .partner-drawer-kicker,
+html[data-theme="torus"][data-appearance] .event-drawer-kicker { color:var(--tf-gold)!important; font-size:11.5px!important; letter-spacing:.12em!important; font-weight:600!important; }
+html[data-theme="torus"][data-appearance] .partner-drawer-dot { background:var(--tf-gold)!important; box-shadow:0 0 0 4px var(--tf-gold-soft)!important; }
+html[data-theme="torus"][data-appearance] .drawer-panel h2 {
+  font-family:var(--font-display)!important; font-weight:300!important; font-size:clamp(26px,2.2vw,32px)!important; line-height:1.15!important;
+  color:var(--heading)!important; letter-spacing:-.01em!important; padding-right:64px;
+}
+html[data-theme="torus"][data-appearance] .drawer-panel > h2 + p,
+html[data-theme="torus"][data-appearance] .drawer-panel > h2 + .muted { margin-top:-10px!important; padding-bottom:16px; border-bottom:1px solid var(--tf-card-line); color:var(--text-muted)!important; }
+html[data-theme="torus"][data-appearance] .partner-drawer-head p,
+html[data-theme="torus"][data-appearance] .event-drawer-head p { color:var(--text-muted)!important; font-size:14px!important; }
+/* Sections */
+html[data-theme="torus"][data-appearance] .partner-form-section,
+html[data-theme="torus"][data-appearance] .event-form-section {
+  background:color-mix(in srgb, var(--surface-2) 70%, transparent)!important; border:1px solid var(--tf-card-line)!important;
+  border-radius:16px!important; box-shadow:0 1px 0 rgba(255,255,255,.5) inset!important;
+}
+html[data-theme="torus"][data-appearance="dark"] .partner-form-section,
+html[data-theme="torus"][data-appearance="dark"] .event-form-section { background:rgba(255,244,222,.025)!important; box-shadow:none!important; }
+html[data-theme="torus"][data-appearance] .partner-form-section legend,
+html[data-theme="torus"][data-appearance] .event-form-section legend { color:var(--heading)!important; background:var(--tf-card-a)!important; padding:0 8px!important; border-radius:6px; font-weight:600!important; }
+html[data-theme="torus"][data-appearance] .partner-form-section legend span,
+html[data-theme="torus"][data-appearance] .event-form-section legend span { color:var(--tf-gold)!important; }
+html[data-theme="torus"][data-appearance] .drawer-panel .field-label { color:var(--text)!important; font-weight:500!important; }
+html[data-theme="torus"][data-appearance] .drawer-panel small,
+html[data-theme="torus"][data-appearance] .drawer-panel .field-label small,
+html[data-theme="torus"][data-appearance] .drawer-panel .muted { color:var(--text-muted)!important; }
+html[data-theme="torus"][data-appearance] .drawer input:focus,
+html[data-theme="torus"][data-appearance] .drawer select:focus,
+html[data-theme="torus"][data-appearance] .drawer textarea:focus { border-color:var(--tf-gold)!important; box-shadow:0 0 0 3px var(--tf-gold-soft)!important; outline:none!important; }
+/* Footer: buttons side by side on a sticky bar, primary last on the right. */
+html[data-theme="torus"][data-appearance] .drawer-panel form > .top-actions.full,
+html[data-theme="torus"][data-appearance] .drawer-panel .partner-form-submit,
+html[data-theme="torus"][data-appearance] .drawer-panel .event-form-submit,
+html[data-theme="torus"][data-appearance] .drawer-panel form > .top-actions:last-child {
+  position:sticky!important; bottom:0!important; z-index:3!important; grid-column:1 / -1!important;
+  display:flex!important; flex-direction:row-reverse!important; justify-content:flex-start!important; align-items:center!important; gap:10px!important;
+  margin:8px -28px 0!important; padding:14px 28px 18px!important; max-width:none!important; width:auto!important;
+  background:linear-gradient(180deg, color-mix(in srgb, var(--tf-card-b) 82%, transparent), var(--tf-card-b) 40%)!important;
+  border-top:1px solid var(--tf-card-line)!important; backdrop-filter:blur(6px);
+}
+html[data-theme="torus"][data-appearance] .drawer-panel form > .top-actions .btn,
+html[data-theme="torus"][data-appearance] .drawer-panel .partner-form-submit .btn,
+html[data-theme="torus"][data-appearance] .drawer-panel .event-form-submit .btn { min-width:0!important; width:auto!important; margin:0!important; padding:10px 20px!important; }
+html[data-theme="torus"][data-appearance] .drawer-panel .btn.primary { box-shadow:0 8px 18px -10px color-mix(in srgb, var(--accent) 80%, transparent)!important; }
+/* Import drawer: a calm drop zone. */
+html[data-theme="torus"][data-appearance] .drawer-panel input[type="file"] { padding:14px!important; border-style:dashed!important; border-radius:14px!important; }
+html[data-theme="torus"][data-appearance] .drawer-panel input[type="file"]::file-selector-button {
+  border:1px solid var(--tf-quiet-line); background:var(--tf-quiet); color:var(--text); border-radius:999px; padding:6px 14px; margin-right:12px; font:inherit; cursor:pointer;
+}
+@media (max-width:760px) {
+  html[data-theme="torus"][data-appearance] .drawer-panel, html[data-theme="torus"][data-appearance] .drawer-panel[data-panel-type] { padding:22px 18px 0!important; border-radius:0!important; }
+  html[data-theme="torus"][data-appearance] .drawer-panel form > .top-actions.full,
+  html[data-theme="torus"][data-appearance] .drawer-panel .partner-form-submit,
+  html[data-theme="torus"][data-appearance] .drawer-panel .event-form-submit,
+  html[data-theme="torus"][data-appearance] .drawer-panel form > .top-actions:last-child { margin:8px -18px 0!important; padding:12px 18px 16px!important; }
+}
+@media (prefers-reduced-motion: reduce) { html[data-theme="torus"][data-appearance] .drawer-panel::before { animation:none!important; } }
+html[data-motion="reduced"] .drawer-panel::before { animation:none!important; }
+html[data-theme="torus"][data-appearance] .drawer-panel .event-form-submit > .top-actions {
+  position:static!important; display:flex!important; flex-direction:row-reverse!important; justify-content:flex-start!important; gap:10px!important;
+  margin:0!important; padding:0!important; background:none!important; border:0!important; width:100%!important;
+}
+/* When the triangle has to sit in the corner (long titles), the corner figure steps back. */
+html[data-theme="torus"][data-appearance] [data-tri="corner"] > .brand-header-media::before { opacity:calc(var(--tf-geo-opacity) * .45)!important; }

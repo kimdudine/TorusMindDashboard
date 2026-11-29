@@ -27,6 +27,12 @@ language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.team_members where email = lower(coalesce(auth.jwt() ->> 'email', '')) and role = 'admin');
 $$;
 
+-- Only signed-in users need these checks (RLS policies call them); keep them off the anonymous API.
+revoke execute on function public.is_team() from public, anon;
+revoke execute on function public.is_admin() from public, anon;
+grant execute on function public.is_team() to authenticated;
+grant execute on function public.is_admin() to authenticated;
+
 -- ---------------------------------------------------------------------------
 -- Records
 -- ---------------------------------------------------------------------------
@@ -75,9 +81,16 @@ create table if not exists public.events (
   signups    integer not null default 0 check (signups >= 0),
   cost       numeric(10,2) not null default 0 check (cost >= 0),
   hours      numeric(6,2) not null default 0 check (hours >= 0),
+  start_time time,
+  end_time   time,
+  details    text not null default '',              -- business logistics; no patient details
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+-- Existing installations also need these additive columns (safe to rerun).
+alter table public.events add column if not exists start_time time;
+alter table public.events add column if not exists end_time time;
+alter table public.events add column if not exists details text not null default '';
 alter table public.partners drop constraint if exists partners_met_at_fkey;
 alter table public.partners add constraint partners_met_at_fkey foreign key (met_at) references public.events(id) on delete set null;
 

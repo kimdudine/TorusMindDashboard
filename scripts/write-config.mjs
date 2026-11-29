@@ -4,8 +4,13 @@
 import { writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const url = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
-const key = (process.env.SUPABASE_ANON_KEY || '').trim();
+// Torus's Supabase project. Vercel env vars override these; TORUS_DEMO_MODE=1 forces demo mode.
+// The publishable key is public by design: row-level security limits every table to the team list.
+const DEFAULT_URL = 'https://syiodrglduspjdoiwafe.supabase.co';
+const DEFAULT_KEY = 'sb_publishable_K-iILkvafuvFFpxymJFU_g_WFoFeqDO';
+const forceDemo = process.env.TORUS_DEMO_MODE === '1';
+const url = forceDemo ? '' : (process.env.SUPABASE_URL || DEFAULT_URL).trim().replace(/\/+$/, '');
+const key = forceDemo ? '' : (process.env.SUPABASE_ANON_KEY || DEFAULT_KEY).trim();
 const out = fileURLToPath(new URL('../dashboard/config.js', import.meta.url));
 const live = /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url) && key.length > 20;
 

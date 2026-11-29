@@ -45,7 +45,34 @@ Optional: add a custom domain such as `bd.torusmedicine.com` under Project → S
    - `SUPABASE_URL` = the Project URL
    - `SUPABASE_ANON_KEY` = the anon key
 8. **Redeploy.** Go to Vercel → Deployments → Redeploy. Settings → Data connection should now show **Live**.
-9. **Add the rest of the team.** In the dashboard, open Settings → Team and add each person's email. They sign in with an email link.
+9. **Add the rest of the team.** In the dashboard, open Settings → Team and add each person's email, then create their account in Supabase (see "Adding someone later" below).
+
+## Live setup as of Nov 28, 2026 (already done)
+
+- **Supabase project:** `syiodrglduspjdoiwafe` (East US). `schema.sql` and the event-schedule migration are applied, the 13 playbook partners and the Nov 17 IntakeQ monthly counts are loaded, and the opening date is Sep 9, 2026.
+- **Vercel:** no env vars needed. `scripts/write-config.mjs` falls back to this project's URL and publishable key. Set `SUPABASE_URL` / `SUPABASE_ANON_KEY` to point at another project, or `TORUS_DEMO_MODE=1` for a demo deployment.
+- **Team accounts:** created and email-confirmed for kim.dudine@gmail.com and docshari@ (admins), info@ and abennett@torusmedicine.com (members).
+
+### Passwords
+
+Each account starts without a password. Set one of these two ways:
+
+1. **Supabase SQL Editor (quickest, no email needed).** Replace the password and run it once per person:
+   ```sql
+   update auth.users
+      set encrypted_password = crypt('CHOOSE-A-PASSWORD', gen_salt('bf')), updated_at = now()
+    where email = 'docshari@torusmedicine.com';
+   ```
+   Or, in Authentication → Users, open the user's ⋯ menu and send a password recovery email.
+2. **From the sign-in screen.** Click "Forgot or need to set your password?". This needs working email: the Supabase built-in mailer only delivers to the Supabase org's own members, so set up custom SMTP (Authentication → Emails → SMTP settings) before relying on it for @torusmedicine.com.
+
+### Sign-in URLs
+
+In Authentication → URL Configuration, set **Site URL** to the Vercel URL and add `https://YOUR-VERCEL-URL/**` under Redirect URLs. Password sign-in works without this; email links and password-reset links need it.
+
+### Adding someone later
+
+Add their email in Settings → Team (admins only), then create their account in Supabase (Authentication → Users → Add user → Create new user, with "Auto confirm" ticked). Self-service sign-up with email verification comes later and needs custom SMTP first.
 
 ## Weekly routine (live mode)
 
@@ -61,3 +88,8 @@ Optional: add a custom domain such as `bd.torusmedicine.com` under Project → S
 python3 -m http.server 4173 --directory dashboard   # http://localhost:4173 (demo mode)
 python3 scripts/shoot.py && python3 scripts/func.py # screenshots + click-through checks
 ```
+
+
+## Optional V6 event schedule fields
+
+For live event start time, end time and logistics notes, a Torus Supabase administrator must execute `supabase/migrations/20261117_event_schedule.sql` against the correct instance after review. This adds three nullable/backward-compatible event columns. V6 feature-detects them and hides those inputs on older schemas, preserving existing data and event functionality. The dashboard does not run migrations from the browser. These fields do **not** establish a Google Calendar or Google Sheets connection.

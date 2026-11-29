@@ -1,0 +1,199 @@
+/* Torus Mind & Medicine — V8 pipeline stage colors.
+   The V8 palette, card ornaments and header art were replaced by torus-finish.css (V9). */
+html[data-theme="torus"][data-appearance="light"] {
+  --v8-flower:url("assets/geometry-flower-v8-light.svg");
+  --v8-orbits:url("assets/geometry-orbits-v8-light.svg");
+}
+html[data-theme="torus"][data-appearance="dark"] {
+  --v8-flower:url("assets/geometry-flower-v8-dark.svg");
+  --v8-orbits:url("assets/geometry-orbits-v8-dark.svg");
+}
+/* Pipeline columns ARE the six stages. Tint the whole column, tiles and controls.
+   Transparent highlights create subtle liquid depth without expensive filters. */
+html[data-theme="torus"] .pipeline-board .col[data-stage] {
+  position:relative;isolation:isolate;overflow:hidden;
+  background:linear-gradient(147deg,var(--stage-surface-a),var(--stage-surface-b))!important;
+  border:1px solid var(--stage-line)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.26),0 6px 19px rgba(37,57,35,.075)!important;
+}
+html[data-theme="torus"] .pipeline-board .col[data-stage]::before {
+  content:"";position:absolute;pointer-events:none;inset:0;z-index:0;
+  background:radial-gradient(ellipse at 15% 0%,rgba(255,255,255,.26),transparent 57%)!important;
+}
+html[data-theme="torus"] .pipeline-board .col[data-stage]::after {
+  content:"";position:absolute;pointer-events:none;right:-33px;bottom:-27px;
+  width:162px;height:162px;z-index:0;opacity:.20;
+  background:var(--v8-orbits) center/contain no-repeat!important;
+}
+html[data-theme="torus"] .pipeline-board .col[data-stage] > * {position:relative;z-index:1;}
+html[data-theme="torus"] .pipeline-board .col[data-stage] > h2 {
+  color:var(--stage-heading)!important;
+  border-bottom:1px solid var(--stage-line)!important;
+}
+html[data-theme="torus"] .pipeline-board .col[data-stage] .num {
+  background:var(--stage-count-bg)!important;color:var(--stage-heading)!important;
+}
+html[data-theme="torus"] .pipeline-board .tile[data-stage] {
+  position:relative;isolation:isolate;
+  background:radial-gradient(circle at 92% 0%,rgba(255,255,255,.26),transparent 36%),
+             linear-gradient(146deg,var(--stage-tile-a),var(--stage-tile-b))!important;
+  border:1px solid var(--stage-tile-line)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.24),0 4px 10px rgba(29,49,36,.07)!important;
+  color:var(--stage-text)!important;
+}
+html[data-theme="torus"] .pipeline-board .tile[data-stage]::after {
+  content:"";position:absolute;right:-9px;top:-13px;
+  width:80px;height:80px;pointer-events:none;z-index:0;
+  background:var(--v8-flower) center/contain no-repeat!important;opacity:.17;
+  mask-image:radial-gradient(circle,#000 35%,transparent 79%);
+}
+html[data-theme="torus"] .pipeline-board .tile[data-stage]>* {position:relative;z-index:1;}
+html[data-theme="torus"] .pipeline-board .tile[data-stage] a,
+html[data-theme="torus"] .pipeline-board .tile[data-stage] .pipeline-card-meta b,
+html[data-theme="torus"] .pipeline-board .tile[data-stage] .pipeline-step {
+  color:var(--stage-text)!important;
+}
+html[data-theme="torus"] .pipeline-board .tile[data-stage] small,
+html[data-theme="torus"] .pipeline-board .tile[data-stage] .field-label,
+html[data-theme="torus"] .pipeline-board .tile[data-stage] .pipeline-card-meta {
+  color:var(--stage-muted)!important;
+}
+html[data-theme="torus"] .pipeline-board .tile[data-stage] .pipeline-step {
+  background:var(--stage-step)!important;line-height:1.5;
+}
+html[data-theme="torus"] .pipeline-board .tile[data-stage] .field,
+html[data-theme="torus"] .pipeline-board .tile[data-stage] .pipeline-card-actions button {
+  background:var(--stage-control)!important;
+  color:var(--stage-text)!important;
+  border-color:var(--stage-tile-line)!important;
+}
+html[data-theme="torus"] .pipeline-board .tile[data-stage]:hover {
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 10px 21px rgba(34,50,34,.13)!important;
+}
+
+/* Distinct warm stage sequence in Daylight */
+html[data-theme="torus"][data-appearance="light"] .pipeline-board .col[data-stage="Cold"] {
+  --stage-surface-a:#dce8df;--stage-surface-b:#cbded1;
+  --stage-tile-a:#f1f6ef;--stage-tile-b:#e5f0e8;
+  --stage-line:#a5bea9;--stage-tile-line:#bacfbe;--stage-heading:#2f5943;
+  --stage-count-bg:#eaf2e8;--stage-text:#284938;--stage-muted:#4c6656;
+  --stage-step:#dceae0;--stage-control:#f6f9f3;
+}
+html[data-theme="torus"][data-appearance="light"] .pipeline-board .col[data-stage="Warm"] {
+  --stage-surface-a:#e6ebd5;--stage-surface-b:#d8e0c1;
+  --stage-tile-a:#f6f7e9;--stage-tile-b:#e9eed7;
+  --stage-line:#b5c399;--stage-tile-line:#c8d2ad;--stage-heading:#4b6035;
+  --stage-count-bg:#eef2db;--stage-text:#414f35;--stage-muted:#606c50;
+  --stage-step:#e2e9d0;--stage-control:#f8f8ed;
+}
+html[data-theme="torus"][data-appearance="light"] .pipeline-board .col[data-stage="Sent materials"] {
+  --stage-surface-a:#f0e5cf;--stage-surface-b:#e7d7b9;
+  --stage-tile-a:#fbf4e6;--stage-tile-b:#f1e7d1;
+  --stage-line:#c8b18a;--stage-tile-line:#dcc8a9;--stage-heading:#74542d;
+  --stage-count-bg:#f7ecd6;--stage-text:#64472e;--stage-muted:#78634c;
+  --stage-step:#eee0c4;--stage-control:#fcf7ed;
+}
+html[data-theme="torus"][data-appearance="light"] .pipeline-board .col[data-stage="Meeting scheduled"] {
+  --stage-surface-a:#efdfd1;--stage-surface-b:#e2cdbb;
+  --stage-tile-a:#faf0e7;--stage-tile-b:#f1e2d7;
+  --stage-line:#c7a995;--stage-tile-line:#dcc3b0;--stage-heading:#784d36;
+  --stage-count-bg:#f5e7db;--stage-text:#6a4838;--stage-muted:#7b6356;
+  --stage-step:#ebd8ca;--stage-control:#fdf5ef;
+}
+html[data-theme="torus"][data-appearance="light"] .pipeline-board .col[data-stage="Referral made"] {
+  --stage-surface-a:#e9dcda;--stage-surface-b:#d9c7c3;
+  --stage-tile-a:#f7eeeb;--stage-tile-b:#ecdfdb;
+  --stage-line:#bda5a3;--stage-tile-line:#d4bdb6;--stage-heading:#734d46;
+  --stage-count-bg:#f3e4df;--stage-text:#654942;--stage-muted:#76615c;
+  --stage-step:#e9d7d1;--stage-control:#faf5f1;
+}
+html[data-theme="torus"][data-appearance="light"] .pipeline-board .col[data-stage="Active referrer"] {
+  --stage-surface-a:#d3e3d8;--stage-surface-b:#bed5c6;
+  --stage-tile-a:#eaf4ed;--stage-tile-b:#dcece1;
+  --stage-line:#93b29e;--stage-tile-line:#b5ccba;--stage-heading:#285b43;
+  --stage-count-bg:#e0ede4;--stage-text:#28503d;--stage-muted:#52705b;
+  --stage-step:#d1e5d8;--stage-control:#f2f8f2;
+}
+
+/* Night Grove is charcoal with muted earth stage tints, never pure black/neon. */
+html[data-theme="torus"][data-appearance="dark"] .pipeline-board .col[data-stage="Cold"] {
+  --stage-surface-a:#414b43;--stage-surface-b:#37433c;
+  --stage-tile-a:#4a564a;--stage-tile-b:#3f4b41;
+  --stage-line:#85978a;--stage-tile-line:#859989;--stage-heading:#e1e9d2;
+  --stage-count-bg:#505e51;--stage-text:#f0eadb;--stage-muted:#d4dbcd;
+  --stage-step:#46554a;--stage-control:#344338;
+}
+html[data-theme="torus"][data-appearance="dark"] .pipeline-board .col[data-stage="Warm"] {
+  --stage-surface-a:#4b503e;--stage-surface-b:#414739;
+  --stage-tile-a:#585d49;--stage-tile-b:#494f3f;
+  --stage-line:#9ba484;--stage-tile-line:#9faa8e;--stage-heading:#ebe6ca;
+  --stage-count-bg:#5b634c;--stage-text:#f0ead9;--stage-muted:#dfdcc7;
+  --stage-step:#515844;--stage-control:#3c4739;
+}
+html[data-theme="torus"][data-appearance="dark"] .pipeline-board .col[data-stage="Sent materials"] {
+  --stage-surface-a:#574d3b;--stage-surface-b:#493f32;
+  --stage-tile-a:#605542;--stage-tile-b:#514535;
+  --stage-line:#a99474;--stage-tile-line:#b5a07e;--stage-heading:#f0dfbd;
+  --stage-count-bg:#675743;--stage-text:#f5e9d2;--stage-muted:#e2d3bb;
+  --stage-step:#5b4e3b;--stage-control:#453b30;
+}
+html[data-theme="torus"][data-appearance="dark"] .pipeline-board .col[data-stage="Meeting scheduled"] {
+  --stage-surface-a:#59473c;--stage-surface-b:#4b3c33;
+  --stage-tile-a:#655044;--stage-tile-b:#554337;
+  --stage-line:#ad937d;--stage-tile-line:#b69d85;--stage-heading:#f0dbbf;
+  --stage-count-bg:#6b5245;--stage-text:#f7e8d3;--stage-muted:#e7d3bf;
+  --stage-step:#5b483b;--stage-control:#483a32;
+}
+html[data-theme="torus"][data-appearance="dark"] .pipeline-board .col[data-stage="Referral made"] {
+  --stage-surface-a:#574442;--stage-surface-b:#483937;
+  --stage-tile-a:#654e4b;--stage-tile-b:#54413f;
+  --stage-line:#a98e88;--stage-tile-line:#b89d96;--stage-heading:#f5ded1;
+  --stage-count-bg:#684f4c;--stage-text:#f7e7d9;--stage-muted:#e6d2ca;
+  --stage-step:#584541;--stage-control:#433633;
+}
+html[data-theme="torus"][data-appearance="dark"] .pipeline-board .col[data-stage="Active referrer"] {
+  --stage-surface-a:#395345;--stage-surface-b:#30483b;
+  --stage-tile-a:#496250;--stage-tile-b:#3b5444;
+  --stage-line:#85a28e;--stage-tile-line:#94ab98;--stage-heading:#e2edda;
+  --stage-count-bg:#4c6955;--stage-text:#f0ecdd;--stage-muted:#d4e1d2;
+  --stage-step:#435d4d;--stage-control:#2f4639;
+}
+html[data-theme="torus"][data-appearance="dark"] .pipeline-board .col[data-stage] {
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 7px 19px rgba(0,0,0,.12)!important;
+}
+html[data-theme="torus"][data-appearance="dark"] .pipeline-board .col[data-stage]::before {
+  background:radial-gradient(ellipse at 16% 0%,rgba(255,245,216,.085),transparent 64%)!important;
+}
+
+/* Shared card details, controls and ROI data retain high text contrast. */
+html[data-theme="torus"][data-appearance="light"] .roi-overview .card small,
+html[data-theme="torus"][data-appearance="light"] .roi-overview .bar-row,
+html[data-theme="torus"][data-appearance="light"] .roi-overview .score small,
+html[data-theme="torus"][data-appearance="light"] .settings-integration small {
+  color:#4f6553!important;
+}
+html[data-theme="torus"][data-appearance="dark"] .roi-overview .card small,
+html[data-theme="torus"][data-appearance="dark"] .roi-overview .bar-row,
+html[data-theme="torus"][data-appearance="dark"] .settings-integration small {
+  color:#d7d4c2!important;
+}
+html[data-theme="torus"][data-appearance="dark"] .settings-column>.settings-card {
+  background-image:linear-gradient(147deg,#3b4238,#343b34)!important;
+}
+html[data-theme="torus"][data-appearance="light"] .settings-column>.settings-card {
+  background-image:linear-gradient(147deg,#f5f4ea,#eaede2)!important;
+}
+html[data-theme="torus"][data-appearance="dark"] .settings-card select.field,
+html[data-theme="torus"][data-appearance="dark"] .settings-card input.field {
+  background:#303a32!important;color:#f2e9d6!important;border-color:#95a593!important;
+}
+@media(max-width:600px){
+  html[data-theme="torus"] .torus-card-ornament {width:101px;height:101px;opacity:.36;}
+  html[data-theme="torus"] .pipeline-board .col[data-stage]::after {width:115px;height:115px;}
+}
+@media(prefers-reduced-motion:reduce){
+  html[data-theme="torus"] .torus-card-ornament,
+  html[data-theme="torus"] .brand-header-triangle {transition:none!important;}
+  html[data-theme="torus"] .torus-ornament-host:hover>.torus-card-ornament {transform:none!important;}
+}
+

@@ -1,0 +1,18 @@
+/* Sign-in screen (live mode). Tokens only; sits on top of the Torus brand finish. */
+html[data-theme] .card.signin { overflow: hidden; background-size: cover !important; background-repeat: no-repeat !important; background-position: center !important; }
+.signin .signin-brand {
+  display: grid; justify-items: start; gap: var(--space-2);
+  margin: calc(-1 * var(--space-5)) calc(-1 * var(--space-5)) var(--space-2);
+  padding: var(--space-6) var(--space-5) var(--space-5);
+  background: radial-gradient(80% 120% at 100% 0%, color-mix(in srgb, var(--torus-golden-haze) 22%, transparent), transparent 60%),
+              linear-gradient(150deg, var(--torus-moss-shadow), var(--torus-deep-canopy));
+}
+.signin .signin-brand img { width: min(200px, 60%); height: auto; }
+.signin .signin-brand span { font: var(--display-weight) var(--text-xs)/1 var(--font-display); color: var(--torus-moon-dust); letter-spacing: 0.2em; text-transform: uppercase; }
+.signin h2 { font-family: var(--font-display); font-size: var(--text-xl); color: var(--heading); }
+.signin form.grid { gap: var(--space-3); }
+.signin .err:empty { display: none; }
+.signin .signin-links { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: var(--space-1) 0 0; }
+.link-btn { appearance: none; background: none; border: 0; padding: 0; font: inherit; font-size: var(--text-sm); color: var(--accent); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.link-btn:hover { color: var(--accent-hover); }
+.link-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }

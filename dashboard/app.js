@@ -38,7 +38,7 @@
   const CHANNELS = ['Discovery form (website)', 'Phone call', 'Email', 'Provider referral form', 'At an event', 'Walk-in', 'Not recorded'];
   const EVENT_TYPES = ['Lunch-and-learn', 'Webinar', 'Open house', 'Q&A', 'Tea', 'Integration circle', 'Community talk'];
   const TYPES = ['Clinical referrer', 'Hospital colleague', 'Community venue'];
-  const OWNERS = ['Kim', 'Shari', 'Annette', 'Stephanie', 'Avonny'];
+  const OWNERS = ['Torus team', 'Shari', 'Annette', 'Stephanie', 'Avonny'];
   const METHODS = ['Email', 'Text', 'Phone', 'In-person', 'Letter', 'Zoom'];
   const OUTCOMES = ['No response', 'Replied', 'Conversation held', 'Meeting scheduled', 'Materials sent', 'Referral agreed', 'Declined'];
   const PACKAGES = { 'None yet': 0, 'Single infusion': 450, '4-session series': 1800, '6-session series': 2600, 'Spravato (insurance)': 0 };
@@ -50,6 +50,32 @@
   const EMPTY = () => ({ settings: { openDate: iso(TODAY), staffCost: 50 }, partners: [], touches: [], events: [], counts: [], team: [] });
   let DATA = LIVE ? EMPTY() : window.TORUS_SAMPLE(PACKAGES);
   let db = null, session = null, me = null;
+  let EVENT_SCHEDULE_SUPPORTED=!LIVE;
+  const PREF_KEY='torus-dashboard-ui-v1';
+  const PREF_DEFAULTS={weekStart:'sunday',defaultView:'month',density:'comfortable',motion:'ambient'};
+  function readPrefs(){
+    try{
+      const raw=JSON.parse(localStorage.getItem(PREF_KEY)||'{}');
+      return {
+        weekStart:['sunday','monday'].includes(raw.weekStart)?raw.weekStart:'sunday',
+        defaultView:['month','week','agenda'].includes(raw.defaultView)?raw.defaultView:'month',
+        density:['comfortable','compact'].includes(raw.density)?raw.density:'comfortable',
+        motion:['ambient','reduced'].includes(raw.motion)?raw.motion:'ambient'
+      };
+    }catch(_){return {...PREF_DEFAULTS};}
+  }
+  let PREFS=readPrefs();
+  function applyPrefs(){
+    document.documentElement.dataset.density=PREFS.density;
+    document.documentElement.dataset.motion=PREFS.motion;
+  }
+  applyPrefs();
+  function savePrefs(){
+    try{localStorage.setItem(PREF_KEY,JSON.stringify(PREFS));}catch(_){}
+    applyPrefs();
+    window.TorusVisuals?.refreshPreferences?.();
+  }
+
 
   // Database rows (snake_case) <-> app records (camelCase). One place to change if a column changes.
   const TABLES = {
@@ -60,8 +86,8 @@
       from: (r) => ({ id: r.id, partner: r.partner_id, date: r.date, method: r.method, by: r.done_by, outcome: r.outcome, note: r.note, hours: +r.hours, cost: +r.cost }),
       to: (t) => ({ partner_id: t.partner, date: t.date, method: t.method, done_by: t.by, outcome: t.outcome, note: t.note, hours: +t.hours || 0, cost: +t.cost || 0 }) },
     events: { coll: 'events', key: 'id',
-      from: (r) => ({ id: r.id, name: r.name, type: r.type, activity: r.activity, date: r.date, venue: r.venue_id || '', format: r.format, attendees: +r.attendees, signups: +r.signups, cost: +r.cost, hours: +r.hours }),
-      to: (e) => ({ id: e.id, name: e.name, type: e.type, activity: e.activity, date: e.date, venue_id: e.venue || null, format: e.format, attendees: +e.attendees || 0, signups: +e.signups || 0, cost: +e.cost || 0, hours: +e.hours || 0 }) },
+      from: (r) => ({ id: r.id, name: r.name, type: r.type, activity: r.activity, date: r.date, venue: r.venue_id || '', format: r.format, attendees: +r.attendees, signups: +r.signups, cost: +r.cost, hours: +r.hours, startTime:r.start_time||'', endTime:r.end_time||'', details:r.details||'' }),
+      to: (e) => ({ id: e.id, name: e.name, type: e.type, activity: e.activity, date: e.date, venue_id: e.venue || null, format: e.format, attendees: +e.attendees || 0, signups: +e.signups || 0, cost: +e.cost || 0, hours: +e.hours || 0, ...(EVENT_SCHEDULE_SUPPORTED?{start_time:e.startTime||null,end_time:e.endTime||null,details:e.details||''}:{}) }) },
     lead_counts: { coll: 'counts', key: 'id',
       from: (r) => ({ id: r.id, month: r.month, via: r.via, source: r.source, credit: r.credit_id || '', leads: +r.leads, consults: +r.consults, converted: +r.converted, revenue: +r.revenue }),
       to: (c) => ({ month: c.month, via: c.via, source: c.source, credit_id: c.credit || '', leads: +c.leads || 0, consults: +c.consults || 0, converted: +c.converted || 0, revenue: +c.revenue || 0 }) },
@@ -73,8 +99,9 @@
     db = createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' } });
     const { data } = await db.auth.getSession();
     session = data.session;
-    if (/[?&]code=/.test(location.search)) history.replaceState(null, '', location.pathname + '#today');
-    db.auth.onAuthStateChange((evt, s) => { const was = !!session; session = s; if (!!s !== was) boot(); });
+    if (/[?&]recovery=1/.test(location.search) || /type=recovery/.test(location.hash)) ui.recovery = !!session;
+    if (/[?&](code|recovery)=/.test(location.search)) history.replaceState(null, '', location.pathname + '#today');
+    db.auth.onAuthStateChange((evt, s) => { const was = !!session; session = s; if (evt === 'PASSWORD_RECOVERY') { ui.recovery = true; return boot(); } if (!!s !== was) boot(); });
   }
   async function loadAll() {
     const q = (t, order) => db.from(t).select('*').order(order, { ascending: true });
@@ -84,6 +111,11 @@
     DATA = { partners: p.map(TABLES.partners.from), touches: t.map(TABLES.touches.from), events: e.map(TABLES.events.from), counts: c.map(TABLES.lead_counts.from),
       settings: s[0] ? { openDate: s[0].open_date, staffCost: +s[0].staff_cost } : EMPTY().settings, team: m.map(TABLES.team_members.from) };
     me = DATA.team.find((x) => x.email === (session.user.email || '').toLowerCase()) || null;
+    try{
+      const probe=await db.from('events').select('start_time,end_time,details').limit(1);
+      EVENT_SCHEDULE_SUPPORTED=!probe.error;
+    }catch(_){EVENT_SCHEDULE_SUPPORTED=false;}
+
   }
   function subscribe() {
     db.channel('torus-live').on('postgres_changes', { event: '*', schema: 'public' }, (msg) => {
@@ -186,7 +218,7 @@
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const opts = (list, sel) => list.map((o) => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}"${v === sel ? ' selected' : ''}>${esc(l)}</option>`; }).join('');
   const view = $('[data-view]');
-  const ui = { state: 'ready', q: '', status: '', activity: '', via: '', pact: '', sort: 'next', dir: 1, range: 90, prange: 'all', month: new Date(TODAY.getFullYear(), TODAY.getMonth(), 1), pending: false, importRows: null };
+  const ui = { state: 'ready', q: '', status: '', activity: '', via: '', pact: '', sort: 'next', dir: 1, range: 90, prange: 'all', month: new Date(TODAY.getFullYear(), TODAY.getMonth(), 1), calSelected:iso(TODAY), todaySelected:'', pipelinePage:0, calMode:PREFS.defaultView,calRecord:'',calFilter:'all',eventOpen:'',pipelineOwner:'',pipelineActivity:'',pipelineDue:'all',pipelineSort:'due',pipelineSelected:new Set(), pending: false, importRows: null };
   let lastFocus = null;
 
   const ICON = {
@@ -203,10 +235,10 @@
     { id: 'today', name: 'Today', icon: 'today' },
     { id: 'partners', name: 'Partners', long: 'Referral partners', icon: 'partners' },
     { id: 'patients', name: 'Patients', long: 'Patient leads', icon: 'patients' },
+    { id: 'calendar', name: 'Calendar', icon: 'calendar' },
     { id: 'pipeline', name: 'Pipeline', icon: 'pipeline' },
     { id: 'events', name: 'Events', long: 'Events & education', icon: 'events' },
     { id: 'sources', name: 'ROI', long: 'Sources & ROI', icon: 'sources' },
-    { id: 'calendar', name: 'Calendar', icon: 'calendar' },
     { id: 'setup', name: 'Settings', icon: 'settings' },
   ];
   $('[data-nav]').innerHTML = PAGES.map((p) => `<a href="#${p.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[p.icon]}</svg><span>${esc(p.name)}${p.long ? `<span class="sr lbl-long"> (${esc(p.long)})</span>` : ''}</span></a>`).join('');
@@ -225,6 +257,44 @@
   const monthRows = (rows, empty) => withState(rows, { msg: empty }, (items) => `<table class="cards"><thead><tr><th>Month</th><th class="right">Leads</th><th class="right">Consults</th><th class="right">Converted</th></tr></thead><tbody>${items.map((r) => `<tr><td>${esc(fmtMonth(r.month, true))}</td><td class="right num" data-label="Leads">${r.leads}</td><td class="right num" data-label="Consults">${r.consults}</td><td class="right num" data-label="Converted">${r.converted}</td></tr>`).join('')}</tbody></table>`);
 
   /* ---------------- Pages ---------------- */
+  const lastTouchDate=(id)=>touchesOf(id)[0]?.date||'';
+  function eventInlineDetails(e){
+    const result=creditTotals(e.id),contacts=metAtEvent(e.id),association=partner(e.venue);
+    const cost=(e.cost||0)+(e.hours||0)*DATA.settings.staffCost;
+    const fields=[
+      ['When',fmt(e.date,{weekday:'long',month:'long',day:'numeric',year:'numeric'})+(e.startTime?' · '+e.startTime+(e.endTime?'–'+e.endTime:''):'')],
+      ['Format',(e.type||'Event')+' · '+(e.format||'In-person')],
+      ['Host / partner',association?association.contact+' · '+association.org:'Not linked'],
+      ['BD activity',act(e.activity).name],
+      ['Attendance',(e.attendees||0)+' attended · '+(e.signups||0)+' signups'],
+      ['Finance',money(result.revenue)+' revenue · '+money(cost)+' cost'],
+      ['Contacts / leads',contacts.length+' professional contacts · '+result.leads+' patient leads']
+    ];
+    return `<div class="event-accordion-content">
+      <div class="event-accordion-details"><dl>${fields.map(([label,value])=>`<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
+        ${e.details?`<p class="event-accordion-notes"><b>Agenda & logistics</b><span>${esc(e.details)}</span></p>`:''}
+      </div>
+      <div class="event-accordion-linked"><h3>Related people</h3>
+        ${association?`<a href="#partner-${esc(association.id)}">${esc(association.contact)} · ${esc(association.org)} ↗</a>`:'<p>No linked host/partner</p>'}
+        ${contacts.length?`<div class="event-contact-list">${contacts.map(p=>`<a href="#partner-${esc(p.id)}">${esc(p.contact)} ↗</a>`).join('')}</div>`:'<p>No professional contacts first met here.</p>'}
+        <div class="event-accordion-buttons">
+          <button type="button" class="btn primary" data-act="edit-event" data-id="${esc(e.id)}">Edit event</button>
+          <button type="button" class="btn" data-act="duplicate-event" data-id="${esc(e.id)}">Duplicate</button>
+          <a class="btn" href="#event-${esc(e.id)}">Full report ↗</a>
+        </div>
+      </div>
+    </div>`;
+  }
+  function pipelineFiltered(){
+    const rows=DATA.partners.filter(p=>p.status!=='Not a fit'&&
+      (!ui.pipelineOwner||p.owner===ui.pipelineOwner)&&(!ui.pipelineActivity||p.activity===ui.pipelineActivity)&&
+      (ui.pipelineDue==='all'||(ui.pipelineDue==='none'?!p.next:p.next&&
+      (ui.pipelineDue==='overdue'?days(p.next)<0:days(p.next)>=0&&days(p.next)<=7))));
+    const date=p=>p.next||'9999-12-31';
+    return rows.sort((a,b)=>ui.pipelineSort==='name'?a.contact.localeCompare(b.contact):
+      ui.pipelineSort==='recent'?lastTouchDate(b.id).localeCompare(lastTouchDate(a.id)):
+      date(a).localeCompare(date(b))||a.contact.localeCompare(b.contact));
+  }
   const pages = {
     today() {
       const tm = sum(countsFor((c) => c.month === THIS_MONTH)), lm = sum(countsFor((c) => c.month === LAST_MONTH));
@@ -237,25 +307,25 @@
       const sc = scorecard(), met = sc.filter(isMet).length;
       const upcoming = DATA.events.filter((e) => days(e.date) >= 0).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
       const delta = tm.leads - lm.leads, soon = attention.length - late.length;
-      const who = LIVE ? (me?.name || session?.user?.email || '').split(/[ @]/)[0] : 'Kim';
-      return `<section class="card welcome"><div><h2>${greeting()}${who ? ', ' + esc(who) : ''}</h2><p>${late.length ? `${plural(late.length, 'follow-up')} overdue and ${soon} due in the next two days.` : soon ? `No follow-ups are overdue. ${soon} due in the next two days.` : 'No follow-ups are overdue.'} ${met} of ${sc.length} playbook targets are met so far.</p>
-          <a class="btn" href="#partners">Open follow-ups</a></div>${torusSvg()}</section>
-        <section class="kpis" aria-label="Key numbers">
+      const who = 'Torus team';
+      return `<section class="card welcome today-hero"><div><h1>${greeting()}${who ? ', ' + esc(who) : ''}</h1><p>${late.length ? `${plural(late.length, 'follow-up')} overdue and ${soon} due in the next two days.` : soon ? `No follow-ups are overdue. ${soon} due in the next two days.` : 'No follow-ups are overdue.'} ${met} of ${sc.length} playbook targets are met so far.</p>
+          <div class="today-hero-actions"><a class="btn" href="#partners">Open follow-ups</a><button type="button" class="today-quick-add" data-act="add-partner">+ Partner</button><span class="page-theme-slot" data-theme-slot></span></div></div>${torusSvg()}</section>
+        
+        <div class="today-workspace"><section class="card today-focus"><div class="card-head"><h2>Needs attention</h2><a href="#partners">All partners</a></div>
+            <div class="rows">${withState(attention, { msg: DATA.partners.length ? 'Nothing is due in the next two days.' : 'No referral partners yet. Add the first one.', btn: 'Add a partner', act: 'add-partner' }, (items) => items.slice(0, 4).map((p) => `<a class="row" href="#partner-${esc(p.id)}"><span><span class="row-title">${esc(p.nextStep || 'Follow up')}</span><small>${esc(p.contact)} · ${esc(p.org)}${p.owner ? ' · ' + esc(p.owner) : ''}</small></span>${dueChip(p)}</a>`).join(''))}</div></section>
+          ${miniCalendar(upcoming)}</div>
+        <section class="kpis today-kpis" aria-label="Key numbers">
           ${kpi('New patient leads, this month', tm.leads, `${delta >= 0 ? '+' : ''}${delta} vs. ${fmtMonth(LAST_MONTH)}`, delta >= 0 ? 'good' : 'bad')}
           ${kpi('Lead → consult rate', all.leads ? pct(cr) : '–', !all.leads ? 'No leads recorded yet' : cr >= 0.4 ? 'At or above the 40% target' : 'Below the 40% target', all.leads ? (cr >= 0.4 ? 'good' : 'bad') : '')}
           ${kpi('Active referrers', active, `of ${DATA.partners.filter((p) => p.status !== 'Not a fit').length} partners in play`)}
           ${kpi('Follow-ups overdue', late.length, late.length ? 'Clear these first' : 'All caught up', late.length ? 'bad' : 'good')}
           ${kpi('Discovery form, this month', df.leads, `${df.consults} became consults`)}
         </section>
-        <div class="bento">
-          <section class="card span-7"><div class="card-head"><h2>Needs attention</h2><a href="#partners">All partners</a></div>
-            <div class="rows">${withState(attention, { msg: DATA.partners.length ? 'Nothing is due in the next two days.' : 'No referral partners yet. Add the first one.', btn: 'Add a partner', act: 'add-partner' }, (items) => items.map((p) => `<a class="row" href="#partner-${esc(p.id)}"><span><span class="row-title">${esc(p.nextStep || 'Follow up')}</span><small>${esc(p.contact)} · ${esc(p.org)}${p.owner ? ' · ' + esc(p.owner) : ''}</small></span>${dueChip(p)}</a>`).join(''))}</div></section>
-          <section class="card span-5"><div class="card-head"><h2>Where new patients came from</h2><span class="muted">Last 3 months · leads</span></div>
+        
+        <div class="bento today-insights"><section class="card span-6 today-insight"><div class="card-head"><h2>Where new patients came from</h2><span class="muted">Last 3 months · leads</span></div>
             ${withState(src, { msg: 'No patient leads recorded in the last 3 months. Import the IntakeQ export on the Patients page.', btn: 'Import IntakeQ export', act: 'import' }, (items) => `<div class="bars" role="list">${items.map((s) => `<div class="bar-row" role="listitem"><span>${esc(s.name)}</span><div class="bar-track" aria-hidden="true"><div class="bar-fill" style="width:${(s.leads / max) * 100}%;background:var(--chart-1)"></div></div><span class="num">${s.leads} <span class="muted">· ${s.conv} converted</span></span></div>`).join('')}</div>`)}</section>
-          <section class="card span-7"><div class="card-head"><h2>Playbook scorecard</h2><a href="#sources">Sources & ROI</a></div>${withState(sc, { msg: 'Set the opening date in Settings to start the scorecard.' }, (items) => items.slice(0, 6).map(scoreRow).join('') + `<p class="muted" style="margin-top:var(--space-3)">Counting from opening on ${esc(fmt(DATA.settings.openDate, { month: 'long', day: 'numeric', year: 'numeric' }))}. <a href="#sources">See all ${items.length}</a></p>`)}</section>
-          <section class="card span-5"><div class="card-head"><h2>Coming up</h2><a href="#calendar">Calendar</a></div>
-            <div class="rows">${withState(upcoming, { msg: 'No events scheduled.', btn: 'Plan an event', act: 'add-event' }, (items) => items.map((e) => `<a class="row" href="#event-${esc(e.id)}"><span><span class="row-title">${esc(e.name)}</span><small>${esc(e.type || '')} · ${esc(e.format)}${e.venue ? ' · ' + esc(partner(e.venue)?.org) : ''}</small></span><span class="chip">${esc(rel(e.date))}</span></a>`).join(''))}</div></section>
-        </div>`;
+          <section class="card span-6 today-insight"><div class="card-head"><h2>Playbook scorecard</h2><a href="#sources">Sources & ROI</a></div>${withState(sc, { msg: 'Set the opening date in Settings to start the scorecard.' }, (items) => items.slice(0, 6).map(scoreRow).join('') + `<p class="muted" style="margin-top:var(--space-3)">Counting from opening on ${esc(fmt(DATA.settings.openDate, { month: 'long', day: 'numeric', year: 'numeric' }))}. <a href="#sources">See all ${items.length}</a></p>`)}</section>
+          </div>`;
     },
 
     partners() {
@@ -312,18 +382,80 @@
     },
 
     pipeline() {
-      return `<p class="muted">Drag a card to a new column, or use "Move to". Partners marked "Not a fit" are hidden here.</p>
-        <div class="board" data-board>${STAGES.map((s) => { const items = DATA.partners.filter((p) => p.status === s);
-        return `<section class="col" data-col="${esc(s)}" aria-label="${esc(s)}"><h2><span>${esc(s)}</span><span class="num">${items.length}</span></h2>
-          ${items.map((p) => `<article class="tile" draggable="true" data-drag="${esc(p.id)}"><a href="#partner-${esc(p.id)}">${esc(p.contact)}</a><small>${esc(p.org)}</small>
-            <div class="top-actions">${actChip(p.activity)}${p.next ? dueChip(p) : ''}</div>
-            <label class="field-label">Move to<select class="field" data-move="${esc(p.id)}">${opts(ALL_STATUS, s)}</select></label></article>`).join('') || '<p class="muted" style="padding:var(--space-2)">Nobody at this stage yet.</p>'}</section>`; }).join('')}</div>`;
+      const visible=window.innerWidth<760?1:window.innerWidth<1190?2:3;
+      const pages=Math.ceil(STAGES.length/visible);
+      ui.pipelinePage=Math.max(0,Math.min(pages-1,ui.pipelinePage||0));
+      const filtered=pipelineFiltered(),ids=new Set(filtered.map(p=>p.id));
+      const start=ui.pipelinePage*visible,stages=STAGES.slice(start,start+visible);
+      const owners=[...new Set(DATA.partners.map(p=>p.owner).filter(Boolean))].sort();
+      const selected=[...ui.pipelineSelected].filter(id=>ids.has(id));
+      const groups=STAGES.map((stage,i)=>`<button type="button" class="pipeline-stage-tab" data-pipeline-jump="${i}" aria-pressed="${i>=start&&i<start+visible}"><span>${esc(stage)}</span><b>${filtered.filter(p=>p.status===stage).length}</b></button>`).join('');
+      const stat=(label,n)=>`<div><small>${label}</small><strong>${n}</strong></div>`;
+      return `<section class="pipeline-overview" aria-label="Pipeline overview">
+        ${stat('Relationships in view',filtered.length)}
+        ${stat('Overdue follow-ups',filtered.filter(overdue).length)}
+        ${stat('Due next 7 days',filtered.filter(p=>p.next&&days(p.next)>=0&&days(p.next)<=7).length)}
+        ${stat('Active referrers',filtered.filter(p=>p.status==='Active referrer').length)}
+      </section>
+      <div class="pipeline-toolbar">
+        <label>Owner<select data-pipe-filter="owner"><option value="">All owners</option>${opts(owners,ui.pipelineOwner)}</select></label>
+        <label>Activity<select data-pipe-filter="activity"><option value="">All activities</option>${opts(ACTIVITIES.map(a=>[a.id,a.name]),ui.pipelineActivity)}</select></label>
+        <label>Follow-up<select data-pipe-filter="due">${opts([['all','Every date'],['overdue','Overdue'],['week','Next 7 days'],['none','No date']],ui.pipelineDue)}</select></label>
+        <label>Sort<select data-pipe-filter="sort">${opts([['due','Follow-up date'],['name','Name A–Z'],['recent','Last touch']],ui.pipelineSort)}</select></label>
+        <button type="button" class="pipeline-clear" data-pipeline-clear>Reset filters</button>
+      </div>
+      <div class="pipeline-bulk">
+        <label class="pipeline-selectall"><input type="checkbox" data-pipe-all ${filtered.length&&filtered.every(p=>ui.pipelineSelected.has(p.id))?'checked':''}> Select visible ${filtered.length}</label>
+        <span>${selected.length} selected</span>
+        <select aria-label="Bulk move stage" data-pipe-bulk-stage><option value="">Move selected to…</option>${opts(ALL_STATUS)}</select>
+        <select aria-label="Bulk assign owner" data-pipe-bulk-owner><option value="">Assign owner…</option>${opts(owners)}</select>
+      </div>
+      <div class="pipeline-intro"><p>Filter relationships, log touches and schedule follow-ups. Every change uses the existing partner record.</p>
+        <div class="pipeline-controls"><small>Stages ${start+1}–${start+stages.length} of ${STAGES.length}</small>
+          <button type="button" data-pipeline-page="-1" aria-label="Previous pipeline stages" ${ui.pipelinePage===0?'disabled':''}>‹</button>
+          <button type="button" data-pipeline-page="1" aria-label="Next pipeline stages" ${ui.pipelinePage===pages-1?'disabled':''}>›</button>
+        </div></div>
+      <div class="pipeline-stage-tabs" role="group" aria-label="Jump to pipeline stage">${groups}</div>
+      <div class="board pipeline-board" style="--stage-visible:${visible}" data-board aria-label="Relationship pipeline stages" tabindex="0">
+        ${stages.map(stage=>{
+          const items=filtered.filter(p=>p.status===stage);
+          return `<section class="col" data-col="${esc(stage)}" data-stage="${esc(stage)}" aria-label="${esc(stage)}">
+            <h2><span>${esc(stage)}</span><span class="num">${items.length}</span></h2>
+            ${items.map(p=>`<article class="tile pipeline-tile" data-stage="${esc(stage)}" draggable="true" data-drag="${esc(p.id)}">
+              <div class="pipeline-tile-top"><label title="Select ${esc(p.contact)}"><input type="checkbox" data-pipe-select="${esc(p.id)}" ${ui.pipelineSelected.has(p.id)?'checked':''} aria-label="Select ${esc(p.contact)}"></label><a href="#partner-${esc(p.id)}">${esc(p.contact)}</a></div>
+              <small>${esc(p.org)}</small><div class="top-actions">${actChip(p.activity)}${p.next?dueChip(p):'<span class="chip">No follow-up</span>'}</div>
+              <div class="pipeline-card-meta"><span>Owner <b>${esc(p.owner||'Torus team')}</b></span><span>Last touch <b>${lastTouchDate(p.id)?esc(fmt(lastTouchDate(p.id))):'–'}</b></span></div>
+              ${p.nextStep?`<p class="pipeline-step">${esc(p.nextStep)}</p>`:''}
+              <div class="pipeline-card-actions"><button data-act="log" data-id="${esc(p.id)}">Log touch</button><button data-act="edit-partner" data-id="${esc(p.id)}">Edit / schedule</button></div>
+              <label class="field-label">Move to<select class="field" data-move="${esc(p.id)}">${opts(ALL_STATUS,stage)}</select></label>
+            </article>`).join('')||'<p class="pipeline-empty">No matching relationships.</p>'}
+          </section>`;
+        }).join('')}
+      </div>`;
     },
 
     events() {
-      const rows = [...DATA.events].sort((a, b) => b.date.localeCompare(a.date));
-      return `<div class="card table-wrap">${withState(rows, { msg: 'No events yet. Plan the first community event or lunch-and-learn.', btn: 'Plan an event', act: 'add-event' }, (items) => `<table class="cards"><thead><tr><th>Event</th><th>Date</th><th>Activity</th><th class="right">Attendees</th><th class="right">Signup rate</th><th class="right">Contacts made</th><th class="right">Patient leads</th><th class="right">Revenue</th></tr></thead><tbody>
-        ${items.map((e) => { const t = creditTotals(e.id), past = days(e.date) <= 0; return `<tr data-href="#event-${esc(e.id)}" tabindex="0"><td><b>${esc(e.name)}</b><br><small class="muted">${esc(e.type || '')} · ${esc(e.format)}${e.venue ? ' · ' + esc(partner(e.venue)?.org) : ''}</small></td><td data-label="Date">${past ? esc(fmt(e.date)) : `<span class="chip info">${esc(rel(e.date))}</span>`}</td><td>${actChip(e.activity)}</td><td class="right num" data-label="Attendees">${past ? e.attendees : '–'}</td><td class="right num" data-label="Signup rate">${past && e.attendees ? pct(e.signups / e.attendees) : '–'}</td><td class="right num" data-label="Contacts made">${metAtEvent(e.id).length}</td><td class="right num" data-label="Patient leads">${t.leads}</td><td class="right num" data-label="Revenue">${money(t.revenue)}</td></tr>`; }).join('')}</tbody></table>`)}</div>`;
+      const rows=[...DATA.events].sort((a,b)=>b.date.localeCompare(a.date));
+      return `<div class="card table-wrap event-register">${withState(rows,
+        {msg:'No events yet. Plan the first community event or lunch-and-learn.',btn:'Plan an event',act:'add-event'},
+        items=>`<table class="cards event-register-table"><thead><tr>
+          <th>Event</th><th>Date</th><th>Activity</th><th class="right">Attendees</th>
+          <th class="right">Signup rate</th><th class="right">Contacts made</th><th class="right">Patient leads</th><th class="right">Revenue</th>
+        </tr></thead><tbody>${items.map(e=>{
+          const totals=creditTotals(e.id),past=days(e.date)<=0,opened=ui.eventOpen===e.id;
+          return `<tr class="event-row${opened?' is-open':''}" data-event-row="${esc(e.id)}" data-event-toggle="${esc(e.id)}">
+            <td><button class="event-row-toggle" type="button" data-event-toggle="${esc(e.id)}" aria-expanded="${opened}" aria-controls="event-detail-${esc(e.id)}">
+              <span class="event-row-chevron" aria-hidden="true">⌄</span><span><strong>${esc(e.name)}</strong><small>${esc(e.type||'')} · ${esc(e.format)}${e.venue?' · '+esc(partner(e.venue)?.org):''}</small></span>
+            </button></td>
+            <td data-label="Date">${past?esc(fmt(e.date)):`<span class="chip info">${esc(rel(e.date))}</span>`}</td>
+            <td>${actChip(e.activity)}</td>
+            <td class="right num" data-label="Attendees">${past?e.attendees:'–'}</td>
+            <td class="right num" data-label="Signup rate">${past&&e.attendees?pct(e.signups/e.attendees):'–'}</td>
+            <td class="right num" data-label="Contacts made">${metAtEvent(e.id).length}</td>
+            <td class="right num" data-label="Patient leads">${totals.leads}</td>
+            <td class="right num" data-label="Revenue">${money(totals.revenue)}</td>
+          </tr><tr class="event-detail-row" id="event-detail-${esc(e.id)}" ${opened?'':'hidden'}><td colspan="8">${eventInlineDetails(e)}</td></tr>`;
+        }).join('')}</tbody></table>`)}</div>`;
     },
 
     event(id) {
@@ -341,48 +473,137 @@
 
     sources() {
       const r = ui.range, roi = activityRoi(r), src = sourceStats(r), maxRev = Math.max(1, ...roi.map((a) => Math.max(a.revenue, a.spend))), sc = scorecard();
+      const revenueTotal=roi.reduce((sum,x)=>sum+x.revenue,0),costTotal=roi.reduce((sum,x)=>sum+x.spend,0);
       const seg = `<div class="seg" role="group" aria-label="Time range">${[[30, '30 days'], [90, '90 days'], ['all', 'All time']].map(([v, l]) => `<button data-range="${v}" aria-pressed="${String(ui.range) === String(v)}">${l}</button>`).join('')}</div>`;
       return `<div class="toolbar">${seg}<span class="muted">Leads count by month. Revenue counts packages only; Spravato is billed to insurance and shows $0.</span></div>
-        <div class="bento">
-        <section class="card span-7"><div class="card-head"><h2>Revenue vs. cost by BD activity</h2></div><div class="bars">${roi.map((a) => `<div class="bar-row wide"><span><i class="dot" style="background:${a.color}"></i> ${esc(a.name)}</span><div><div class="bar-track" aria-hidden="true"><div class="bar-fill" style="width:${(a.revenue / maxRev) * 100}%;background:${a.color}"></div></div><div class="bar-track" aria-hidden="true" style="height:6px;margin-top:4px"><div class="bar-fill" style="width:${(a.spend / maxRev) * 100}%;background:var(--border-strong)"></div></div></div><span class="num">${money(a.revenue)} <span class="muted">/ ${money(a.spend)}</span></span></div>`).join('')}</div><div class="legend"><span><i class="dot" style="background:var(--chart-1)"></i>Revenue (thick)</span><span><i class="dot" style="background:var(--border-strong)"></i>Cost: cash + hours × ${money(DATA.settings.staffCost)}/hr (thin)</span></div></section>
-        <section class="card span-5"><div class="card-head"><h2>Playbook scorecard</h2><span class="muted">From opening</span></div>${sc.map(scoreRow).join('')}</section>
+        <div class="bento roi-overview">
+        <section class="card span-7 roi-revenue"><div class="card-head"><h2>Revenue vs. cost by BD activity</h2></div>
+          <div class="roi-summary"><div><small>Revenue</small><strong>${money(revenueTotal)}</strong></div><div><small>Cash + staff time</small><strong>${money(costTotal)}</strong></div><div><small>Return</small><strong>${costTotal?(revenueTotal/costTotal).toFixed(1)+'×':'—'}</strong></div></div><div class="bars">${roi.map((a) => `<div class="bar-row wide"><span><i class="dot" style="background:${a.color}"></i> ${esc(a.name)}</span><div><div class="bar-track" aria-hidden="true"><div class="bar-fill" style="width:${(a.revenue / maxRev) * 100}%;background:${a.color}"></div></div><div class="bar-track" aria-hidden="true" style="height:6px;margin-top:4px"><div class="bar-fill" style="width:${(a.spend / maxRev) * 100}%;background:var(--border-strong)"></div></div></div><span class="num">${money(a.revenue)} <span class="muted">/ ${money(a.spend)}</span></span></div>`).join('')}</div><div class="legend"><span><i class="dot" style="background:var(--chart-1)"></i>Revenue (thick)</span><span><i class="dot" style="background:var(--border-strong)"></i>Cost: cash + hours × ${money(DATA.settings.staffCost)}/hr (thin)</span></div></section>
+        <section class="card span-5 roi-scorecard"><div class="card-head"><h2>Playbook scorecard</h2><span class="muted">${sc.filter(isMet).length} of ${sc.length} met</span></div>
+          ${sc.slice(0,5).map(scoreRow).join('')}
+          ${sc.length>5?`<details class="roi-more"><summary>View ${sc.length-5} more milestones</summary><div>${sc.slice(5).map(scoreRow).join('')}</div></details>`:''}</section>
         <section class="card span-12 table-wrap" style="padding:0"><div class="card-head" style="padding:var(--space-5) var(--space-5) 0"><h2>By BD activity</h2></div><table class="cards"><thead><tr><th>Activity</th><th class="right">Partners</th><th class="right">Active</th><th class="right">Touches</th><th class="right">Events</th><th class="right">Leads</th><th class="right">Consults</th><th class="right">Converted</th><th class="right">Revenue ÷ cost</th></tr></thead><tbody>${roi.map((a) => `<tr><td><i class="dot" style="background:${a.color}"></i> ${esc(a.long)}</td><td class="right num" data-label="Partners">${a.partners}</td><td class="right num" data-label="Active">${a.active}</td><td class="right num" data-label="Touches">${a.touches}</td><td class="right num" data-label="Events">${a.events}</td><td class="right num" data-label="Leads">${a.leads}</td><td class="right num" data-label="Consults">${a.consults}</td><td class="right num" data-label="Converted">${a.conv}</td><td class="right num" data-label="Return">${a.spend ? (a.revenue / a.spend).toFixed(1).replace(/\.0$/, '') + '×' : '–'}</td></tr>`).join('')}</tbody></table></section>
         <section class="card span-12 table-wrap" style="padding:0"><div class="card-head" style="padding:var(--space-5) var(--space-5) 0"><h2>By referral source</h2><span class="muted">Matches the IntakeQ "How did you hear about us?" field</span></div><table class="cards"><thead><tr><th>Source</th><th class="right">Leads</th><th class="right">Consults</th><th class="right">Converted</th><th class="right">Conversion</th><th class="right">Revenue</th></tr></thead><tbody>${src.map((s) => `<tr><td>${esc(s.name)}</td><td class="right num" data-label="Leads">${s.leads}</td><td class="right num" data-label="Consults">${s.consults}</td><td class="right num" data-label="Converted">${s.conv}</td><td class="right num" data-label="Conversion">${s.leads ? pct(s.conv / s.leads) : '–'}</td><td class="right num" data-label="Revenue">${money(s.revenue)}</td></tr>`).join('')}</tbody></table></section>
         </div>`;
     },
 
+
     calendar() {
-      const m = ui.month, start = new Date(m.getFullYear(), m.getMonth(), 1 - m.getDay());
-      const items = [...DATA.partners.filter((p) => p.next && p.status !== 'Not a fit').map((p) => ({ date: p.next, kind: 'follow', late: overdue(p), label: p.contact, sub: p.nextStep, href: `#partner-${p.id}` })),
-        ...DATA.events.map((e) => ({ date: e.date, kind: 'event', label: e.name, sub: `${e.type || ''} · ${e.format}`, href: `#event-${e.id}` }))];
-      const cells = Array.from({ length: 42 }, (_, i) => { const dt = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i); const k = iso(dt); return { dt, k, items: items.filter((x) => x.date === k) }; });
-      const monthItems = items.filter((x) => parse(x.date).getMonth() === m.getMonth() && parse(x.date).getFullYear() === m.getFullYear()).sort((a, b) => a.date.localeCompare(b.date));
-      return `<div class="toolbar"><button class="btn small" data-month="-1" aria-label="Previous month">‹ Previous</button><h2 style="min-width:180px;text-align:center">${m.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</h2><button class="btn small" data-month="1" aria-label="Next month">Next ›</button><button class="btn small" data-month="0">This month</button>
-          <span class="legend" style="margin:0"><span><i class="dot" style="background:var(--accent)"></i>Follow-up</span><span><i class="dot" style="background:var(--danger)"></i>Overdue</span><span><i class="dot" style="background:var(--torus-solar-resin)"></i>Event</span></span></div>
-        <div class="cal" role="grid" aria-label="Month">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((x) => `<div class="dow" role="columnheader">${x}</div>`).join('')}
-          ${cells.map((c) => `<div class="day${c.dt.getMonth() !== m.getMonth() ? ' out' : ''}${c.k === iso(TODAY) ? ' today' : ''}" role="gridcell"><span class="d">${c.dt.getDate()}</span>${c.items.slice(0, 3).map((x) => `<a class="ev ${x.kind}${x.late ? ' late' : ''}" href="${esc(x.href)}" title="${esc(x.label)}">${esc(x.label)}</a>`).join('')}${c.items.length > 3 ? `<small class="muted">+${c.items.length - 3} more</small>` : ''}</div>`).join('')}</div>
-        <section class="card agenda"><div class="rows">${withState(monthItems, { msg: 'Nothing scheduled this month.' }, (its) => its.map((x) => `<a class="row" href="${esc(x.href)}"><span><span class="row-title">${esc(x.label)}</span><small>${esc(x.sub)}</small></span><span class="chip ${x.late ? 'danger' : x.kind === 'event' ? 'warning' : ''}">${esc(fmt(x.date, { weekday: 'short', month: 'short', day: 'numeric' }))}</span></a>`).join(''))}</div></section>`;
+      const m=ui.month, selected=ui.calSelected||iso(TODAY);
+      const mode=ui.calMode||'month', filter=ui.calFilter||'all';
+      const items=calendarItems().filter(x=>filter==='all'||(filter==='events'?x.kind==='event':x.kind==='follow'));
+      const inMonth=x=>parse(x.date).getMonth()===m.getMonth()&&parse(x.date).getFullYear()===m.getFullYear();
+      const monthItems=items.filter(inMonth).sort((a,b)=>a.date.localeCompare(b.date));
+      const dayItems=items.filter(x=>x.date===selected);
+      const selectedRecord=dayItems.find(x=>(x.kind+':'+x.id)===ui.calRecord)||null;
+      const start=new Date(m.getFullYear(),m.getMonth(),1);
+      start.setDate(1-((start.getDay()+(PREFS.weekStart==='monday'?6:0))%7));
+      const weekStart=parse(selected);weekStart.setDate(weekStart.getDate()-((weekStart.getDay()+(PREFS.weekStart==='monday'?6:0))%7));
+      const origin=mode==='week'?weekStart:start;
+      const cells=Array.from({length:mode==='week'?7:42},(_,i)=>{
+        const dt=new Date(origin.getFullYear(),origin.getMonth(),origin.getDate()+i),key=iso(dt);
+        return {dt,key,items:items.filter(x=>x.date===key)};
+      });
+      const title=m.toLocaleDateString('en-US',{month:'long',year:'numeric'});
+      const formatRow=x=>`<div class="cal-entry"><i class="cal-entry-icon ${x.kind}"></i>
+        <div class="cal-entry-copy"><button type="button" class="cal-entry-link" data-cal-open="${x.kind+":"+x.id}" data-cal-date="${x.date}">${esc(x.label)}</button><small>${esc(x.sub)}</small></div>
+        <button type="button" class="cal-entry-edit" data-act="${x.kind==='event'?'edit-event':'edit-partner'}" data-id="${esc(x.id)}" aria-label="Edit ${esc(x.label)}">Edit</button>
+      </div>`;
+      const renderCell=c=>`<div role="gridcell" data-cal-cell="${c.key}" class="cal-cell${c.dt.getMonth()!==m.getMonth()?' is-outside':''}${c.key===iso(TODAY)?' is-today':''}${c.key===selected?' is-selected':''}" aria-selected="${c.key===selected}">
+        <button class="cal-date" type="button" data-cal-day="${c.key}" aria-label="Select ${esc(c.dt.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}))}, ${c.items.length} scheduled"><span>${c.dt.getDate()}</span><small>${c.items.length||''}</small></button>
+        <div class="cal-items">${c.items.slice(0,mode==='week'?6:3).map(x=>`<button type="button" class="cal-chip ${x.kind}${x.late?' late':''}" data-cal-open="${x.kind+":"+x.id}" data-cal-date="${x.date}" title="${esc(x.label)} — ${esc(x.sub)}"><i></i><span>${esc(x.label)}</span></button>`).join('')}${c.items.length>(mode==='week'?6:3)?`<button type="button" class="cal-more" data-cal-day="${c.key}">+${c.items.length-(mode==='week'?6:3)} more</button>`:''}</div>
+        <div class="cal-mobile-dots">${c.items.slice(0,4).map(x=>`<i class="${x.kind}"></i>`).join('')}</div>
+      </div>`;
+      const titleDate=fmt(selected,{weekday:'long',month:'long',day:'numeric'});
+      const list=mode==='agenda'
+        ? `<div class="cal-list">${monthItems.length?monthItems.map(x=>`<div class="cal-list-row"><time datetime="${x.date}">${esc(fmt(x.date,{weekday:'short',month:'short',day:'numeric'}))}</time>${formatRow(x)}</div>`).join(''):'<p class="cal-empty">No items scheduled this month.</p>'}</div>`
+        : `<div class="cal-grid ${mode==='week'?'cal-week-view':''}" role="grid" aria-label="${esc(title)}">
+          ${(PREFS.weekStart==='monday'?['Mon','Tue','Wed','Thu','Fri','Sat','Sun']:['Sun','Mon','Tue','Wed','Thu','Fri','Sat']).map(x=>`<div class="cal-weekday" role="columnheader">${x}</div>`).join('')}${cells.map(renderCell).join('')}</div>`;
+      return `<section class="calendar-suite" aria-label="Torus calendar">
+        <div class="cal-header">
+          <div><span class="cal-eyebrow">Calendar · Cycles &amp; connections</span><h1>${esc(title)}</h1><p>${monthItems.length} scheduled · ${monthItems.filter(x=>x.kind==='follow').length} follow-ups · ${monthItems.filter(x=>x.kind==='event').length} events</p></div>
+          <div class="cal-header-actions">
+            <div class="cal-month-nav" role="group" aria-label="Return to current month"><button type="button" data-month="0">Today</button></div>
+            <button type="button" class="btn primary" data-act="calendar-add-event">+ New event</button><span class="page-theme-slot" data-theme-slot></span>
+          </div>
+        </div>
+        <div class="cal-tools">
+          <div class="cal-seg" role="group" aria-label="Calendar view">${[['month','Month'],['week','Week'],['agenda','Agenda']].map(([v,l])=>`<button type="button" data-cal-mode="${v}" aria-pressed="${mode===v}">${l}</button>`).join('')}</div>
+          <div class="cal-seg" role="group" aria-label="Calendar filters">${[['all','All'],['follow','Follow-ups'],['events','Events']].map(([v,l])=>`<button type="button" data-cal-filter="${v}" aria-pressed="${filter===v}">${l}</button>`).join('')}</div>
+          <button type="button" class="cal-export" data-act="calendar-export">Export to Sheets · CSV ↗</button>
+        </div>
+        <div class="cal-layout">
+          <div class="cal-month-panel">
+            <div class="cal-period-bar" role="group" aria-label="Navigate calendar months">
+              <button type="button" data-month="-1" aria-label="Previous calendar month">‹ <span>Previous month</span></button>
+              <strong aria-live="polite">${esc(title)}</strong>
+              <button type="button" data-month="1" aria-label="Next calendar month"><span>Next month</span> ›</button>
+            </div>${list}</div>
+          <aside class="cal-day-panel"><span class="cal-eyebrow">Day agenda</span><h3>${esc(titleDate)}</h3><p>${dayItems.length} scheduled</p>
+            <div class="cal-day-list" aria-live="polite">${calendarAgendaMarkup(selected)}</div>
+            <button type="button" class="cal-add-day" data-act="calendar-add-event">+ Add event on this day</button>
+          </aside>
+        </div>
+        <p class="cal-sync">${LIVE?'Live · changes save to Torus Supabase and update across signed-in screens.':'Demo · fictional sample data; edits are temporary.'} Download CSV for Google Sheets; two-way Sheets synchronization is not connected.</p>
+      </section>`;
     },
 
     setup() {
       const isAdmin = !LIVE || me?.role === 'admin';
-      return `<div class="bento">
-        <section class="card span-6"><h2>Practice settings</h2><p class="muted" style="margin:var(--space-1) 0 var(--space-4)">These drive the playbook's 30/60/90-day targets and the cost side of the return figures.</p>
+      return `<div class="settings-shell">
+        <div class="settings-page-intro"><div><span class="settings-eyebrow">Torus · Operations</span><h1>Workspace settings</h1><p>Configure your practice, review team access, and tune your personal workspace.</p></div><div class="settings-page-controls"><span class="settings-status">${LIVE?'Team-connected':'Demo workspace'}</span><span class="page-theme-slot" data-theme-slot></span></div></div>
+        <div class="settings-columns">
+          <div class="settings-column">
+            <section class="card span-6 settings-card settings-practice"><h2>Practice settings</h2><p class="muted" style="margin:var(--space-1) 0 var(--space-4)">These drive the playbook's 30/60/90-day targets and the cost side of the return figures.</p>
           <form class="grid" data-form="settings" novalidate>
             <label class="field-label">Practice opening date<input class="field" type="date" name="openDate" value="${esc(DATA.settings.openDate)}" required></label>
             <label class="field-label">Staff time cost (dollars per hour)<input class="field" type="number" min="0" step="5" name="staffCost" value="${DATA.settings.staffCost}" required aria-describedby="err-staffCost"><span class="err" id="err-staffCost" role="alert"></span></label>
             <div><button class="btn primary">Save settings</button></div></form></section>
-        <section class="card span-6"><h2>Data connection</h2>
+            <section class="card settings-card settings-preferences">
+ <div class="settings-section-head"><span class="settings-eyebrow">Personal workspace</span><h2>Calendar & display preferences</h2></div>
+ <p class="muted">Saved on this browser only. Each control changes how this dashboard behaves.</p>
+ <div class="settings-control-list">
+   <label class="field-label">First day of calendar week<select class="field" data-pref="weekStart">${opts([['sunday','Sunday'],['monday','Monday']],PREFS.weekStart)}</select></label>
+   <label class="field-label">Default calendar layout<select class="field" data-pref="defaultView">${opts([['month','Month'],['week','Week'],['agenda','Agenda']],PREFS.defaultView)}</select></label>
+   <label class="field-label">Information density<select class="field" data-pref="density">${opts([['comfortable','Comfortable'],['compact','Compact']],PREFS.density)}</select></label>
+   <label class="field-label">Sacred geometry motion<select class="field" data-pref="motion">${opts([['ambient','Ambient animation'],['reduced','Still until interacted with']],PREFS.motion)}</select></label>
+ </div>
+ <div class="settings-card-actions"><button class="btn small" type="button" data-act="prefs-reset">Reset display preferences</button><span class="settings-autosave">Changes save automatically on this browser</span></div>
+</section>
+            <section class="card span-6 settings-card settings-lists"><h2>Dropdown lists</h2><p class="muted" style="margin:var(--space-1) 0 var(--space-4)">Same wording as the playbook and the IntakeQ form. Keep the referral sources identical to the form.</p>
+          <div class="settings-lists-stack">
+          ${settingsList('Pipeline stages',STAGES)}
+          ${settingsList('Referral sources',SOURCES)}
+          ${settingsList('Came in via',CHANNELS)}
+          ${settingsList('Packages (illustrative)',Object.entries(PACKAGES).filter(([k])=>k!=='None yet').map(([k,v])=>k+' · '+(v?money(v):'Insurance')))}
+          </div></section>
+          </div>
+          <div class="settings-column">
+            <section class="card span-6 settings-card settings-connection"><h2>Data connection</h2>
           ${LIVE ? `<p style="margin:var(--space-2) 0"><span class="chip success">Live</span> Saved to the Torus database. Changes appear on every open screen.</p><p class="muted">Signed in as ${esc(session?.user?.email)}${me ? ` · ${esc(me.role)}` : ''}.</p>`
             : `<p style="margin:var(--space-2) 0"><span class="chip warning">Demo</span> Sample data only. Changes last until you close the page.</p><p class="muted">To go live, add the Supabase URL and anon key to Vercel. The steps are in docs/SETUP.md in the repo.</p>`}
           <p class="muted" style="margin-top:var(--space-3)">Patient leads are stored as monthly counts only. Patient details stay in IntakeQ.</p></section>
-        <section class="card span-6"><h2>Team</h2><p class="muted" style="margin:var(--space-1) 0 var(--space-4)">Only these emails can sign in and see Torus data.${isAdmin ? '' : ' Ask an admin to add someone.'}</p>
+            <section class="card span-6 settings-card settings-team"><h2>Team</h2><p class="muted" style="margin:var(--space-1) 0 var(--space-4)">Only these emails can sign in and see Torus data.${isAdmin ? '' : ' Ask an admin to add someone.'}</p>
           <div class="rows">${withState(DATA.team, { msg: LIVE ? 'No team members yet.' : 'The team list appears here once the database is connected.' }, (items) => items.map((m) => `<div class="row" style="cursor:default"><span><span class="row-title">${esc(m.name || m.email)}</span><small>${esc(m.email)} · ${esc(m.role)}</small></span>${isAdmin && LIVE && m.email !== session?.user?.email ? `<button class="btn small" data-act="remove-member" data-id="${esc(m.email)}">Remove ${esc(m.name || m.email)}</button>` : ''}</div>`).join(''))}</div>
           ${LIVE && isAdmin ? `<form class="form-grid" data-form="member" novalidate style="margin-top:var(--space-4)"><label class="field-label">Email<input class="field" type="email" name="email" required aria-describedby="err-email"><span class="err" id="err-email" role="alert"></span></label><label class="field-label">Name<input class="field" name="name"></label><label class="field-label">Role<select class="field" name="role">${opts([['member', 'Member'], ['admin', 'Admin']])}</select></label><div class="full"><button class="btn primary">Add team member</button></div></form>` : ''}</section>
-        <section class="card span-6"><h2>Dropdown lists</h2><p class="muted" style="margin:var(--space-1) 0 var(--space-4)">Same wording as the playbook and the IntakeQ form. Keep the referral sources identical to the form.</p>
-          <dl class="facts" style="margin:0"><div><dt>Pipeline stages</dt><dd>${STAGES.map(esc).join(' → ')}</dd></div><div><dt>Referral sources</dt><dd>${SOURCES.map(esc).join(', ')}</dd></div><div><dt>Came in via</dt><dd>${CHANNELS.map(esc).join(', ')}</dd></div><div><dt>Packages (placeholder prices)</dt><dd>${Object.entries(PACKAGES).filter(([k]) => k !== 'None yet').map(([k, v]) => `${esc(k)} ${v ? money(v) : '(insurance)'}`).join(', ')}</dd></div></dl></section>
-        <section class="card span-6"><h2>Preview a data state</h2><p class="muted" style="margin:var(--space-1) 0 var(--space-4)">For reviewing the design. Every list and chart can show each of these.</p>
+            <section class="card settings-card settings-integrations">
+  <div class="settings-section-head"><span class="settings-eyebrow">Connected workflows</span><h2>Integrations & data safety</h2></div>
+  <div class="settings-integrations-list">
+    <div class="settings-integration"><span><b>Database & team</b><small>${LIVE?'Live · Supabase realtime enabled':'Demo · fictional in-browser data'}</small></span><span class="settings-status ${LIVE?'online':'demo'}">${LIVE?'Connected':'Demo'}</span></div>
+    <div class="settings-integration"><span><b>IntakeQ counts</b><small>Import aggregated leads, not patient identities</small></span><button class="btn small" type="button" data-act="import">Import CSV</button></div>
+    <div class="settings-integration"><span><b>Google Sheets</b><small>Calendar CSV export works; live two-way sync is not connected</small></span><button class="btn small" type="button" data-act="calendar-export">Export CSV</button></div>
+    <div class="settings-integration"><span><b>Event scheduling fields</b><small>${EVENT_SCHEDULE_SUPPORTED?'Time and event notes are supported by the current schema':'Database migration needed for start/end time and notes'}</small></span><span class="settings-status ${EVENT_SCHEDULE_SUPPORTED?'online':'demo'}">${EVENT_SCHEDULE_SUPPORTED?'Ready':'Not enabled'}</span></div>
+  </div>
+  <p class="settings-privacy-note">Appointment notes must stay business-focused. Patient details remain in IntakeQ. Credentials and patient data must never be embedded in this public dashboard.</p>
+</section>
+            <section class="card span-6 settings-card settings-preview"><h2>Preview a data state</h2><p class="muted" style="margin:var(--space-1) 0 var(--space-4)">For reviewing the design. Every list and chart can show each of these.</p>
           <label class="field-label">Data state<select class="field" data-state>${opts([['ready', 'Populated'], ['loading', 'Loading'], ['empty', 'Empty'], ['error', 'Error']], ui.state)}</select></label></section>
+            <section class="card settings-card settings-shortcuts">
+  <div class="settings-section-head"><span class="settings-eyebrow">Workspace</span><h2>Quick access</h2></div>
+  <nav class="settings-links" aria-label="Quick links"><a href="#calendar">Open calendar <span>↗</span></a><a href="#partners">Manage partners <span>↗</span></a><a href="#events">Review events <span>↗</span></a><a href="#sources">Sources &amp; ROI <span>↗</span></a></nav>
+</section>
+          </div>
+        </div>
       </div>`;
     },
   };
@@ -393,31 +614,154 @@
     const w = Math.min(1, s.target ? s.actual / s.target : 0) * 100;
     return `<div class="score"><span>${esc(s.label)}<small>${esc(s.a === 'D' ? 'All sources' : act(s.a).name)} · target ${esc(tgt)}</small></span><span class="chip ${isMet(s) ? 'success' : ''}">${isMet(s) ? 'Met · ' : ''}${esc(show)}</span><div class="meter" aria-hidden="true"><i class="${isMet(s) ? 'met' : ''}" style="width:${w}%"></i></div></div>`;
   }
+
+
+  function calendarRecordSummary(x) {
+    if(!x)return '';
+    const isEvent=x.kind==='event', record=isEvent?eventById(x.id):partner(x.id);
+    if(!record)return '';
+    const association=isEvent?partner(record.venue):null;
+    const fields=isEvent?[
+      ['When',fmt(record.date,{weekday:'long',month:'long',day:'numeric'})+(record.startTime?' · '+record.startTime+(record.endTime?'–'+record.endTime:''):'')],
+      ['Format',record.format||'Not specified'],
+      ['Type',record.type||'Not specified'],
+      ['Related partner / venue',association?association.contact+' · '+association.org:'Not linked'],
+      ['Activity',act(record.activity).name],
+      ['Attendance / waitlist',(record.attendees||0)+' attendees · '+(record.signups||0)+' signups']
+    ]:[
+      ['Scheduled follow-up',fmt(record.next,{weekday:'long',month:'long',day:'numeric'})],
+      ['Practice',record.org||'Not specified'],
+      ['Relationship status',record.status||'Not specified'],
+      ['BD activity',act(record.activity).name],
+      ['Next step',record.nextStep||'No next step entered'],
+      ['Owner',record.owner||'Torus team'],
+      ...(record.phone?[['Phone',record.phone]]:[])
+    ];
+    const href=(isEvent?'#event-':'#partner-')+record.id;
+    const action=isEvent?'edit-event':'edit-partner';
+    return `<div class="cal-record-summary" aria-live="polite">
+      <div class="cal-record-top"><span class="cal-record-type">${isEvent?'Event':'Partner follow-up'}</span>
+        <button type="button" class="cal-record-back" data-cal-back aria-label="Back to selected day's agenda">×</button></div>
+      <h3>${esc(isEvent?record.name:record.contact)}</h3>
+      <p class="cal-record-intro">${esc(isEvent?(record.details||'Education and community engagement'):record.org||'Partner relationship')}</p>
+      <dl class="cal-record-facts">${fields.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+      <div class="cal-record-actions">
+        <button type="button" class="btn primary" data-act="${action}" data-id="${esc(record.id)}">Edit details</button>
+        <a class="cal-record-link" href="${esc(href)}">${isEvent?'Open full event':'Open full contact'} ↗</a>
+        ${association?`<a class="cal-record-link cal-record-contact" href="#partner-${esc(association.id)}">Open linked contact ↗</a>`:''}
+      </div>
+      ${association?`<p class="cal-record-associated"><a href="#partner-${esc(association.id)}">Partner details: ${esc(association.contact)} ↗</a></p>`:''}
+    </div>`;
+  }
+
+  function calendarAgendaMarkup(date){
+    const items=calendarItems().filter(x=>x.date===date&&(ui.calFilter==='all'||(ui.calFilter==='events'?x.kind==='event':x.kind==='follow')));
+    if(!items.length)return '<p class="cal-empty">A clear day. Select another date or add a new event.</p>';
+    return items.map(x=>{
+      const key=x.kind+':'+x.id,open=ui.calRecord===key;
+      return `<div class="cal-appointment ${open?'is-expanded':''}">
+        <button type="button" class="cal-appointment-trigger" data-cal-open="${esc(key)}" data-cal-date="${esc(x.date)}" aria-expanded="${open}">
+          <span class="cal-appointment-dot ${x.kind}"></span>
+          <span class="cal-appointment-title"><strong>${esc(x.label)}</strong><small>${esc(x.sub)}</small></span>
+          <span class="cal-appointment-chevron" aria-hidden="true">⌄</span>
+        </button>
+        ${open?`<div class="cal-appointment-expanded">${calendarRecordSummary(x)}</div>`:''}
+      </div>`;
+    }).join('');
+  }
+  function updateCalendarAgenda(date){
+    ui.calSelected=date;
+    const items=calendarItems().filter(x=>x.date===date&&(ui.calFilter==='all'||(ui.calFilter==='events'?x.kind==='event':x.kind==='follow')));
+    const aside=document.querySelector('.cal-day-panel');
+    if(!aside)return rerender();
+    const title=aside.querySelector('h3'),count=aside.querySelector(':scope > p'),content=aside.querySelector('.cal-day-list');
+    if(title)title.textContent=fmt(date,{weekday:'long',month:'long',day:'numeric'});
+    if(count)count.textContent=items.length+' scheduled';
+    if(content)content.innerHTML=calendarAgendaMarkup(date);
+    document.querySelectorAll('.cal-cell').forEach(c=>{
+      const selected=c.dataset.calCell===date;c.classList.toggle('is-selected',selected);
+      c.setAttribute('aria-selected',String(selected));
+    });
+  }
+  function calendarItems() {
+    return [...DATA.partners.filter(p=>p.next&&p.status!=='Not a fit').map(p=>({date:p.next,kind:'follow',id:p.id,late:overdue(p),label:p.contact,sub:p.nextStep||p.org,href:'#partner-'+p.id})),
+      ...DATA.events.map(e=>({date:e.date,kind:'event',id:e.id,late:false,label:e.name,sub:(e.startTime?e.startTime+' · ':'')+(e.type||'Event')+' · '+(e.format||'In-person'),href:'#event-'+e.id}))];
+  }
+  function downloadCalendarCSV() {
+    const rows=[['Date','Type','Title','Details','Record ID'],...calendarItems().sort((a,b)=>a.date.localeCompare(b.date)).map(x=>[x.date,x.kind==='event'?'Event':'Follow-up',x.label,x.sub,x.id])];
+    const safe=v=>{const text=String(v??'');return /^[=+\-@]/.test(text)?"'"+text:text;};
+    const csv=rows.map(r=>r.map(v=>'"'+safe(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+    const url=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));
+    const a=document.createElement('a');a.href=url;a.download='torus-calendar-'+iso(TODAY)+'.csv';
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+  function settingsList(name,items){
+    return `<details class="settings-choice"><summary><span>${esc(name)}</span><span class="settings-count">${items.length} items</span></summary><div class="settings-tokens">${items.map(x=>`<span>${esc(x)}</span>`).join('')}</div></details>`;
+  }
+
+  function miniDayDetails(key){
+    if(!key)return '';
+    const list=calendarItems().filter(x=>x.date===key);
+    const label=fmt(key,{weekday:'long',month:'short',day:'numeric'});
+    return `<section class="today-mini-popover" aria-label="${esc(label)} schedule">
+      <div class="today-mini-pop-head"><div><small>Selected day</small><h3>${esc(label)}</h3><p>${list.length} scheduled</p></div><button type="button" data-mini-close aria-label="Close selected day">×</button></div>
+      <div class="today-mini-pop-rows">${list.length?list.map(x=>`<div class="today-mini-pop-row"><i class="${x.kind}"></i><span><a href="${esc(x.href)}">${esc(x.label)}</a><small>${esc(x.sub)}</small></span><button type="button" data-act="${x.kind==='event'?'edit-event':'edit-partner'}" data-id="${esc(x.id)}">Edit</button></div>`).join(''):'<p class="today-mini-empty">Nothing scheduled. A little room to breathe.</p>'}</div>
+      <button type="button" class="today-mini-new-event" data-act="calendar-add-event">+ Add an event</button></section>`;
+  }
+
+  function miniCalendar(upcoming) {
+    const m=ui.month;
+    const first=new Date(m.getFullYear(),m.getMonth(),1);
+    const start=new Date(m.getFullYear(),m.getMonth(),1-((first.getDay()+(PREFS.weekStart==='monday'?6:0))%7));
+    const records=[
+      ...DATA.partners.filter(p=>p.next&&p.status!=='Not a fit').map(p=>({date:p.next,kind:'follow'})),
+      ...DATA.events.map(e=>({date:e.date,kind:'event'}))
+    ];
+    const byDate=new Map();
+    if(ui.state==='ready')for(const x of records){if(!byDate.has(x.date))byDate.set(x.date,[]);byDate.get(x.date).push(x);}
+    const cells=Array.from({length:42},(_,i)=>{
+      const d=new Date(start.getFullYear(),start.getMonth(),start.getDate()+i);
+      const key=iso(d),items=byDate.get(key)||[];
+      const off=d.getMonth()!==m.getMonth(),now=key===iso(TODAY);
+      const name=d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+      return `<button type="button" class="today-day${off?' is-outside':''}${now?' is-today':''}${items.length?' has-items':''}" data-mini-day="${key}" aria-pressed="${ui.todaySelected===key}" aria-label="${esc(name)}, ${items.length} scheduled" title="Show ${esc(name)} here on Today">
+        <span class="today-day-number">${d.getDate()}</span><span class="today-day-dots" aria-hidden="true">${items.slice(0,3).map(x=>`<i class="${x.kind}"></i>`).join('')}</span></button>`;
+    }).join('');
+    const upcomingList=upcoming.slice(0,1).map(e=>`<a class="today-upcoming-event" href="#event-${esc(e.id)}"><span class="today-event-mark" aria-hidden="true"></span><span><b>${esc(e.name)}</b><small>${esc(fmt(e.date,{weekday:'short',month:'short',day:'numeric'}))}</small></span><span aria-hidden="true">↗</span></a>`).join('');
+    return `<section class="card today-mini-calendar" aria-label="Monthly calendar and upcoming events">
+      <div class="card-head"><h2>Calendar</h2><a href="#calendar">Full calendar</a></div>
+      <div class="today-mini-controls"><div><b>${esc(m.toLocaleDateString('en-US',{month:'long',year:'numeric'}))}</b><small>Follow-ups &amp; community events</small></div>
+      <div class="today-mini-month-actions"><button class="today-mini-month-btn" type="button" data-month="-1" aria-label="Previous month">‹</button><button class="today-mini-month-btn is-now" type="button" data-month="0" aria-label="Back to current month">Today</button><button class="today-mini-month-btn" type="button" data-month="1" aria-label="Next month">›</button></div></div>
+      <div class="today-mini-grid" role="group" aria-label="${esc(m.toLocaleDateString('en-US',{month:'long',year:'numeric'}))} days">${(PREFS.weekStart==='monday'?['Mon','Tue','Wed','Thu','Fri','Sat','Sun']:['Sun','Mon','Tue','Wed','Thu','Fri','Sat']).map(d=>`<span class="today-weekday">${d}</span>`).join('')}${cells}</div>
+      <div class="today-mini-footer"><span class="today-mini-legend"><i class="follow"></i> Follow-up <i class="event"></i> Event</span><a href="#calendar">View schedule <span aria-hidden="true">↗</span></a></div>
+      <div class="today-mini-agenda" data-today-agenda aria-live="polite">${miniDayDetails(ui.todaySelected)}</div><div class="today-upcoming"><div class="today-upcoming-label">Up next</div>${upcomingList||'<p class="muted">No upcoming events scheduled.</p>'}</div></section>`;
+  }
+
   function kpi(label, value, sub, tone = '') { return `<div class="card kpi"><span>${esc(label)}</span><b class="num">${esc(value)}</b><small class="${tone}">${esc(sub)}</small></div>`; }
   function greeting() { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; }
   function torusSvg() { return `<svg class="torus" viewBox="0 0 220 130" aria-hidden="true">${Array.from({ length: 11 }, (_, i) => `<ellipse cx="110" cy="65" rx="${100 - i * 4}" ry="${18 + i * 4.2}" transform="rotate(${(i - 5) * 3} 110 65)"/>`).join('')}</svg>`; }
 
   /* ---------------- Drawers ---------------- */
-  function openDrawer(html, wide = false) { lastFocus = document.activeElement; const p = $('[data-drawer-panel]'); p.classList.toggle('wide', wide); p.innerHTML = html; $('[data-drawer]').hidden = false; ($('[data-drawer-panel] input, [data-drawer-panel] select, [data-drawer-panel] textarea') || $('[data-drawer-panel] button')).focus(); }
+  function openDrawer(html, wide = false) { lastFocus = document.activeElement; const p = $('[data-drawer-panel]'); p.classList.toggle('wide', wide); p.innerHTML = html; p.dataset.panelType = p.querySelector('form[data-form]')?.dataset.form || 'general'; $('[data-drawer]').hidden = false; ($('[data-drawer-panel] input, [data-drawer-panel] select, [data-drawer-panel] textarea') || $('[data-drawer-panel] button')).focus(); }
   function closeDrawer() { $('[data-drawer]').hidden = true; ui.importRows = null; lastFocus?.focus?.(); if (ui.pending) { ui.pending = false; rerender(); } }
   const actions = `<div class="top-actions full">BUTTON<button type="button" class="btn" data-act="close">Cancel</button></div>`;
   const creditOptions = (sel) => `<option value="">No specific provider or event</option><optgroup label="Referral partners">${opts(DATA.partners.map((p) => [p.id, `${p.contact} · ${p.org}`]), sel)}</optgroup><optgroup label="Events">${opts(DATA.events.map((e) => [e.id, `${e.name} (${fmt(e.date)})`]), sel)}</optgroup>`;
   function partnerForm(p = {}) {
-    openDrawer(`<h2 id="drawer-title">${p.id ? 'Edit ' + esc(p.contact) : 'Add a partner'}</h2>
-      <form class="form-grid" data-form="partner" data-id="${esc(p.id || '')}" novalidate>
-        <label class="field-label full">Contact name<input class="field" name="contact" value="${esc(p.contact)}" required aria-describedby="err-contact"><span class="err" id="err-contact" role="alert"></span></label>
+    openDrawer(`<div class="partner-drawer-head"><div class="partner-drawer-kicker"><span class="partner-drawer-dot"></span> Torus · Relationships</div><h2 id="drawer-title">${p.id ? 'Edit ' + esc(p.contact) : 'Add a partner'}</h2><p>Organize the connection, ownership, and next follow-up.</p></div>
+      <form class="form-grid partner-form" data-form="partner" data-id="${esc(p.id || '')}" novalidate>
+        <fieldset class="partner-form-section"><legend><span>01</span> Relationship details</legend><div class="partner-field-grid"><label class="field-label full">Contact name<input class="field" name="contact" value="${esc(p.contact)}" required aria-describedby="err-contact"><span class="err" id="err-contact" role="alert"></span></label>
         <label class="field-label full">Practice / organization<input class="field" name="org" value="${esc(p.org)}" required aria-describedby="err-org"><span class="err" id="err-org" role="alert"></span></label>
         <label class="field-label">Type<select class="field" name="type">${opts(TYPES, p.type)}</select></label>
         <label class="field-label">BD activity<select class="field" name="activity">${opts(ACTIVITIES.slice(0, 5).map((a) => [a.id, a.long]), p.activity)}</select></label>
         <label class="field-label">Specialty<input class="field" name="spec" value="${esc(p.spec)}"></label>
         <label class="field-label">City<input class="field" name="city" value="${esc(p.city)}"></label>
-        <label class="field-label">Status<select class="field" name="status">${opts(ALL_STATUS, p.status || 'Cold')}</select></label>
-        <label class="field-label">Owner<select class="field" name="owner">${opts(OWNERS, p.owner || 'Kim')}</select></label>
+        </div></fieldset><fieldset class="partner-form-section"><legend><span>02</span> Follow-up &amp; ownership</legend><div class="partner-field-grid"><label class="field-label">Status<select class="field" name="status">${opts(ALL_STATUS, p.status || 'Cold')}</select></label>
+        <label class="field-label">Owner<select class="field" name="owner">${opts(OWNERS, p.owner || 'Torus team')}</select></label>
         <label class="field-label">Next follow-up<input class="field" type="date" name="next" value="${esc(p.id ? p.next : iso(d(3)))}"></label>
         <label class="field-label">Phone<input class="field" type="tel" name="phone" value="${esc(p.phone)}"></label>
         <label class="field-label full">Next step<input class="field" name="nextStep" value="${esc(p.nextStep)}" placeholder="e.g. Send intro letter"></label>
         <label class="field-label full">First met at (event)<select class="field" name="metAt"><option value="">Not met at an event</option>${opts(DATA.events.map((x) => [x.id, x.name]), p.metAt)}</select></label>
-        ${actions.replace('BUTTON', `<button class="btn primary">${p.id ? 'Save changes' : 'Add partner'}</button>`)}</form>`);
+        </div></fieldset><div class="partner-form-submit">${actions.replace('BUTTON', `<button class="btn primary">${p.id ? 'Save changes' : 'Add partner'}</button>`)}</div></form>`);
   }
   function touchForm(id) {
     const p = partner(id);
@@ -436,19 +780,41 @@
         ${actions.replace('BUTTON', '<button class="btn primary">Save touch</button>')}</form>`);
   }
   function eventForm(e = {}) {
-    openDrawer(`<h2 id="drawer-title">${e.id ? 'Update event results' : 'Plan an event'}</h2>
-      <form class="form-grid" data-form="event" data-id="${esc(e.id || '')}" novalidate>
-        <label class="field-label full">Event name<input class="field" name="name" value="${esc(e.name)}" required aria-describedby="err-name"><span class="err" id="err-name" role="alert"></span></label>
-        <label class="field-label">Type<select class="field" name="type">${opts(EVENT_TYPES, e.type)}</select></label>
-        <label class="field-label">Date<input class="field" type="date" name="date" value="${esc(e.date || iso(d(21)))}" required></label>
-        <label class="field-label">BD activity<select class="field" name="activity">${opts([['A4', '4 · Community events'], ['A3', '3 · Provider education'], ['A1', '1 · Practice partnerships'], ['A2', '2 · Spravato insurance track'], ['A5', "5 · Shari's physician network"]], e.activity)}</select></label>
-        <label class="field-label">Format<select class="field" name="format">${opts(['In-person', 'Virtual (Zoom)'], e.format)}</select></label>
-        <label class="field-label full">Venue<select class="field" name="venue"><option value="">Torus / online</option>${opts(DATA.partners.filter((p) => p.type === 'Community venue').map((p) => [p.id, p.org]), e.venue)}</select></label>
-        <label class="field-label">Attendees<input class="field" type="number" min="0" name="attendees" value="${e.attendees || 0}"></label>
-        <label class="field-label">Waitlist signups<input class="field" type="number" min="0" name="signups" value="${e.signups || 0}" aria-describedby="err-signups"><span class="err" id="err-signups" role="alert"></span></label>
-        <label class="field-label">Cash cost ($)<input class="field" type="number" min="0" name="cost" value="${e.cost || 0}"></label>
-        <label class="field-label">Hours spent<input class="field" type="number" min="0" step="0.5" name="hours" value="${e.hours || 0}"></label>
-        ${actions.replace('BUTTON', `<button class="btn primary">${e.id ? 'Save results' : 'Add event'}</button>`)}</form>`);
+    const rel=DATA.partners.slice().sort((a,b)=>a.contact.localeCompare(b.contact));
+    const partnerOptions=opts(rel.map(p=>[p.id,p.contact+' · '+p.org]),e.venue);
+    const extra=EVENT_SCHEDULE_SUPPORTED?`
+      <label class="field-label">Start time<input class="field" type="time" name="startTime" value="${esc(e.startTime||'')}"></label>
+      <label class="field-label">End time<input class="field" type="time" name="endTime" value="${esc(e.endTime||'')}" aria-describedby="err-endTime"><span class="err" id="err-endTime" role="alert"></span></label>
+      <label class="field-label full">Agenda / logistics notes <small>No patient details</small><textarea class="field" maxlength="1800" name="details" rows="3" placeholder="Purpose, preparation, arrival instructions or call link (no patient data)">${esc(e.details||'')}</textarea></label>
+      `:`<p class="event-schema-notice">Optional start/end times and agenda notes require the calendar scheduling migration. Existing events, linked partners and outcomes continue saving to Supabase.</p>`;
+    openDrawer(`<div class="event-drawer-head">
+      <span class="event-drawer-kicker">Torus · Events & education</span>
+      <h2 id="drawer-title">${e.id?'Edit event':'Plan an event'}</h2>
+      <p>${e.id?'Update the schedule, partner link and results.':'Organize the date, related partner, and purpose. Record outcomes after the event.'}</p>
+      </div>
+      <form class="form-grid event-form" data-form="event" data-id="${esc(e.id||'')}" novalidate>
+        <fieldset class="event-form-section"><legend><span>01</span> Event essentials</legend>
+          <div class="event-field-grid">
+            <label class="field-label full">Event title<input class="field" name="name" value="${esc(e.name)}" required placeholder="e.g. Community education evening" aria-describedby="err-name"><span class="err" id="err-name" role="alert"></span></label>
+            <label class="field-label">Event date<input class="field" type="date" name="date" value="${esc(e.date||ui.calSelected||iso(d(21)))}" required></label>
+            <label class="field-label">Event type<select class="field" name="type">${opts(EVENT_TYPES,e.type)}</select></label>
+            <label class="field-label">Format<select class="field" name="format">${opts(['In-person','Virtual (Zoom)'],e.format)}</select></label>
+            <label class="field-label">Business development focus<select class="field" name="activity">${opts([['A4','Community events'],['A3','Provider education'],['A1','Practice partnerships'],['A2','Spravato insurance track'],['A5',"Shari's network"]],e.activity)}</select></label>
+            <label class="field-label full">Related partner or host<select class="field" name="venue"><option value="">No linked organization</option>${partnerOptions}</select><small>Uses the existing linked partner/venue record. Opens directly from the calendar summary.</small></label>
+            ${extra}
+          </div>
+        </fieldset>
+        <fieldset class="event-form-section"><legend><span>02</span> Participation & outcomes</legend>
+          <p class="event-section-note">Enter the results once the event has happened; all fields may start at zero.</p>
+          <div class="event-field-grid">
+            <label class="field-label">Attendees<input class="field" type="number" min="0" step="1" name="attendees" value="${e.attendees||0}"></label>
+            <label class="field-label">Waitlist signups<input class="field" type="number" min="0" step="1" name="signups" value="${e.signups||0}" aria-describedby="err-signups"><span class="err" id="err-signups" role="alert"></span></label>
+            <label class="field-label">Cash cost ($)<input class="field" type="number" min="0" step="1" name="cost" value="${e.cost||0}"></label>
+            <label class="field-label">Team hours<input class="field" type="number" min="0" step="0.5" name="hours" value="${e.hours||0}"></label>
+          </div>
+        </fieldset>
+        <div class="event-form-submit">${actions.replace('BUTTON',`<button class="btn primary">${e.id?'Save event':'Add event'}</button>`)}</div>
+      </form>`);
   }
   function countsForm(c = {}) {
     openDrawer(`<h2 id="drawer-title">${c.id ? 'Edit counts' : 'Add counts'}</h2><p class="muted">Totals for one month, channel, source and credit. No patient details.</p>
@@ -572,20 +938,88 @@
 
   /* ---------------- Events ---------------- */
   document.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-act],[data-sort],[data-range],[data-prange],[data-month],tr[data-href]');
+
+    const t = e.target.closest('[data-event-toggle],[data-pipeline-clear],[data-cal-open],[data-cal-back],[data-act],[data-sort],[data-range],[data-prange],[data-month],[data-cal-day],[data-cal-cell],[data-mini-day],[data-mini-close],[data-pipeline-page],[data-pipeline-jump],[data-cal-mode],[data-cal-filter],tr[data-href]');
     if (!t) { if (e.target.matches('[data-drawer]')) closeDrawer(); return; }
     if (t.matches('tr[data-href]')) { if (!e.target.closest('a,button,select')) location.hash = t.dataset.href; return; }
     if (t.dataset.sort) { ui.dir = ui.sort === t.dataset.sort ? -ui.dir : 1; ui.sort = t.dataset.sort; rerender(); return; }
     if (t.dataset.range) { ui.range = t.dataset.range === 'all' ? 'all' : +t.dataset.range; rerender(); return; }
     if (t.dataset.prange) { ui.prange = t.dataset.prange === 'all' ? 'all' : +t.dataset.prange; rerender(); return; }
-    if (t.dataset.month) { const v = +t.dataset.month; ui.month = v === 0 ? new Date(TODAY.getFullYear(), TODAY.getMonth(), 1) : new Date(ui.month.getFullYear(), ui.month.getMonth() + v, 1); rerender(); return; }
+    if(t.dataset.eventToggle){
+      const id=t.dataset.eventToggle,open=ui.eventOpen===id;
+      ui.eventOpen=open?'':id;
+      document.querySelectorAll('[data-event-row]').forEach(row=>{
+        const expanded=!open&&row.dataset.eventRow===id;
+        row.classList.toggle('is-open',expanded);
+        row.querySelector('[data-event-toggle]')?.setAttribute('aria-expanded',String(expanded));
+        const details=document.getElementById('event-detail-'+row.dataset.eventRow);
+        if(details)details.hidden=!expanded;
+      });
+      return;
+    }
+    if(t.dataset.calOpen){
+      ui.calRecord=ui.calRecord===t.dataset.calOpen?'':t.dataset.calOpen;
+      updateCalendarAgenda(t.dataset.calDate||ui.calSelected);return;
+    }
+    if(t.hasAttribute('data-cal-back')){ui.calRecord='';updateCalendarAgenda(ui.calSelected);return;}
+    if(t.hasAttribute('data-pipeline-clear')){
+      Object.assign(ui,{pipelineOwner:'',pipelineActivity:'',pipelineDue:'all',pipelineSort:'due'});
+      ui.pipelineSelected.clear();rerender();return;
+    }
+    if(t.dataset.pipelinePage){
+      const n=window.innerWidth<760?1:window.innerWidth<1190?2:3;
+      ui.pipelinePage=Math.max(0,Math.min(Math.ceil(STAGES.length/n)-1,(ui.pipelinePage||0)+Number(t.dataset.pipelinePage)));
+      rerender();return;
+    }
+    if(t.dataset.pipelineJump!==undefined){
+      const n=window.innerWidth<760?1:window.innerWidth<1190?2:3;
+      ui.pipelinePage=Math.floor(Number(t.dataset.pipelineJump)/n);rerender();return;
+    }
+    if(t.dataset.miniDay){
+      e.preventDefault();
+      const key=t.dataset.miniDay;
+      ui.todaySelected=ui.todaySelected===key?'':key;
+      ui.calSelected=key;
+      const dest=document.querySelector('[data-today-agenda]');
+      if(dest)dest.innerHTML=miniDayDetails(ui.todaySelected);
+      document.querySelectorAll('[data-mini-day]').forEach(el=>{
+        el.setAttribute('aria-pressed',String(ui.todaySelected===el.dataset.miniDay));
+        el.classList.toggle('is-selected',ui.todaySelected===el.dataset.miniDay);
+      });
+      return;
+    }
+    if(t.hasAttribute('data-mini-close')){
+      ui.todaySelected='';
+      const dest=document.querySelector('[data-today-agenda]');if(dest)dest.textContent='';
+      document.querySelectorAll('[data-mini-day]').forEach(el=>{el.classList.remove('is-selected');el.setAttribute('aria-pressed','false');});
+      return;
+    }
+    if(t.dataset.calCell){ui.calRecord='';updateCalendarAgenda(t.dataset.calCell);return;}
+    if(t.dataset.calMode){ui.calMode=t.dataset.calMode;rerender();return;}
+    if(t.dataset.calFilter){ui.calFilter=t.dataset.calFilter;rerender();return;}
+    if(t.dataset.calDay){ui.calRecord='';updateCalendarAgenda(t.dataset.calDay);return;}
+    if(t.dataset.month){
+      ui.calRecord='';
+      const v=+t.dataset.month;ui.month=v===0?new Date(TODAY.getFullYear(),TODAY.getMonth(),1):new Date(ui.month.getFullYear(),ui.month.getMonth()+v,1);
+      if(location.hash.includes('calendar'))ui.calSelected=v===0?iso(TODAY):iso(new Date(ui.month.getFullYear(),ui.month.getMonth(),1));
+      rerender();return;
+    }
     const a = t.dataset.act, id = t.dataset.id || (location.hash.match(/^#(?:partner|event)-(.+)$/) || [])[1];
     try {
-      if (a === 'add-partner') partnerForm();
+      if (a === 'calendar-add-event') eventForm({date:ui.calSelected||iso(TODAY)});
+      else if (a === 'calendar-export') downloadCalendarCSV();
+      else if (a === 'prefs-reset'){
+        PREFS={...PREF_DEFAULTS};savePrefs();ui.calMode=PREFS.defaultView;rerender();toast('Display preferences reset');
+      }
+      else if (a === 'add-partner') partnerForm();
       else if (a === 'edit-partner') partnerForm(partner(id));
       else if (a === 'log') touchForm(id);
       else if (a === 'add-event') eventForm();
       else if (a === 'edit-event') eventForm(eventById(id));
+      else if (a === 'duplicate-event'){
+        const original=eventById(id);
+        if(original)eventForm({...original,id:'',name:original.name+' — copy',attendees:0,signups:0});
+      }
       else if (a === 'add-counts') countsForm();
       else if (a === 'edit-counts') countsForm(DATA.counts.find((c) => String(c.id) === id));
       else if (a === 'delete-counts') { const c = DATA.counts.find((x) => String(x.id) === id); await remove('lead_counts', c.id); closeDrawer(); rerender(); toast(`Deleted ${fmtMonth(c.month)} · ${c.via} · ${c.source} counts`); }
@@ -600,6 +1034,7 @@
       else if (a === 'remove-member') { await remove('team_members', id); rerender(); toast(`${id} removed from the team`); }
       else if (a === 'sign-out') { await db.auth.signOut(); }
       else if (a === 'close') closeDrawer();
+      else if (a === 'auth-mode') signInView('', t.dataset.mode);
       else if (a === 'retry') { ui.state = 'ready'; if (LIVE) await boot(); else rerender(); }
       else if (a === 'clear') { Object.assign(ui, { q: '', status: '', activity: '', via: '', pact: '' }); rerender(); }
     } catch (err) { t.disabled = false; fail(err, 'save that'); }
@@ -617,9 +1052,38 @@
   document.addEventListener('change', async (e) => {
     const t = e.target;
     try {
+      if(t.matches('[data-pipe-filter]')){
+        const key={owner:'pipelineOwner',activity:'pipelineActivity',due:'pipelineDue',sort:'pipelineSort'}[t.dataset.pipeFilter];
+        if(key){ui[key]=t.value;ui.pipelineSelected.clear();rerender();}return;
+      }
+      if(t.matches('[data-pipe-select]')){
+        if(t.checked)ui.pipelineSelected.add(t.dataset.pipeSelect);else ui.pipelineSelected.delete(t.dataset.pipeSelect);
+        rerender();return;
+      }
+      if(t.matches('[data-pipe-all]')){
+        for(const p of pipelineFiltered()){if(t.checked)ui.pipelineSelected.add(p.id);else ui.pipelineSelected.delete(p.id);}
+        rerender();return;
+      }
+      if(t.matches('[data-pipe-bulk-stage],[data-pipe-bulk-owner]')){
+        if(!t.value)return;
+        const matches=pipelineFiltered().filter(p=>ui.pipelineSelected.has(p.id));
+        if(!matches.length){t.value='';toast('Select partners first');return;}
+        const key=t.hasAttribute('data-pipe-bulk-stage')?'status':'owner',value=t.value;
+        t.disabled=true;
+        for(const p of matches)await upsert('partners',{...p,[key]:value});
+        ui.pipelineSelected.clear();rerender();toast(matches.length+' partner records saved');return;
+      }
       if (t.matches('[data-move]')) { const p = partner(t.dataset.move); await upsert('partners', { ...p, status: t.value }); rerender(); toast(`${p.contact} moved to ${t.value}`); }
       if (t.matches('[data-filter]')) { ui[t.dataset.filter] = t.value; rerender(`[data-filter="${t.dataset.filter}"]`); }
-      if (t.matches('[data-state]')) { ui.state = t.value; toast(`Every list now shows the ${t.options[t.selectedIndex].text.toLowerCase()} state`); }
+      if (t.matches('[data-pref]')){
+        const key=t.dataset.pref;
+        if(Object.hasOwn(PREF_DEFAULTS,key)){
+          PREFS={...PREFS,[key]:t.value};savePrefs();
+          if(key==='defaultView')ui.calMode=t.value;
+          rerender();toast('Display preference saved on this device');
+        }
+      }
+      if (t.matches('[data-state]')) { ui.state = t.value; const name=t.options[t.selectedIndex].text.toLowerCase();rerender();toast(`Preview is showing the ${name} state`); }
     } catch (err) { fail(err, 'move that partner'); rerender(); }
   });
   document.addEventListener('submit', async (e) => {
@@ -643,6 +1107,11 @@
         if (need('name', 'Give the event a name.')) return;
         if (+v.signups > +v.attendees) { $('#err-signups').textContent = 'Signups can’t be more than attendees.'; f.signups.focus(); return; }
         const base = f.dataset.id ? eventById(f.dataset.id) : { id: nextId('E-', DATA.events) };
+        if(EVENT_SCHEDULE_SUPPORTED&&v.endTime&&(!v.startTime||v.endTime<=v.startTime)){
+          const el=f.querySelector('#err-endTime');
+          if(el)el.textContent='Set a start time and an end time after it.';
+          f.querySelector('[name="endTime"]').focus();return;
+        }
         await upsert('events', { ...base, ...v, attendees: +v.attendees, signups: +v.signups, cost: +v.cost, hours: +v.hours }); closeDrawer(); rerender(); toast(`${v.name} saved`);
       } else if (kind === 'counts') {
         if (+v.leads < 1) { $('#err-leads').textContent = 'Enter at least one lead.'; f.leads.focus(); return; }
@@ -659,7 +1128,7 @@
         await saveSettings({ openDate: v.openDate, staffCost: +v.staffCost }); rerender(); toast('Settings saved');
       } else if (kind === 'member') {
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email || '')) { $('#err-email').textContent = 'Enter a valid email address.'; f.email.focus(); return; }
-        await upsert('team_members', { email: v.email.trim().toLowerCase(), name: v.name, role: v.role }); rerender(); toast(`${v.email} added. They can now sign in with an email link.`);
+        await upsert('team_members', { email: v.email.trim().toLowerCase(), name: v.name, role: v.role }); rerender(); toast(`${v.email} added to the team list. They also need a Torus account to sign in.`);
       }
     } catch (err) { fail(err, 'save that'); }
     finally { if (btn) btn.disabled = false; }
@@ -673,23 +1142,57 @@
 
   window.addEventListener('hashchange', () => { if (document.body.classList.contains('signed-out')) return; route(); window.scrollTo(0, 0); $('#main').focus({ preventScroll: true }); });
 
-  /* ---------------- Sign-in (LIVE only) ---------------- */
-  function signInView(msg = '') {
+  /* ---------------- Sign-in (LIVE only) ----------------
+     Email + password first; a one-time email link and a set/reset-password link as fallbacks.
+     Accounts are created by an admin (Supabase) and must also be on the team list to see data. */
+  const AUTH_COPY = {
+    password: { h: 'Sign in to the Torus dashboard', p: 'Use your Torus team email and password. Only Torus team members can sign in.', btn: 'Sign in' },
+    link: { h: 'Sign in with an email link', p: 'We’ll email you a one-time sign-in link. It only works for existing Torus team accounts.', btn: 'Email me a sign-in link' },
+    reset: { h: 'Set or reset your password', p: 'We’ll email you a link to choose a new password for your Torus team account.', btn: 'Email me a password link' },
+    newpass: { h: 'Choose a new password', p: 'Use at least 8 characters. You’ll use it with your work email to sign in.', btn: 'Save password' },
+  };
+  function signInView(msg = '', mode = 'password') {
     document.body.classList.add('signed-out');
-    $('[data-crumb]').innerHTML = ''; $('[data-title]').textContent = 'Sign in'; $('[data-subtitle]').textContent = 'Torus business development'; $('[data-actions]').innerHTML = '';
-    view.innerHTML = `<section class="card signin"><h2>Sign in with your email</h2><p class="muted">We'll email you a one-time sign-in link. Only Torus team members can sign in.</p>
-      <form class="grid" data-form="auth" novalidate><label class="field-label">Work email<input class="field" type="email" name="email" autocomplete="email" required aria-describedby="err-auth"><span class="err" id="err-auth" role="alert">${esc(msg)}</span></label>
-      <div><button class="btn primary">Email me a sign-in link</button></div></form></section>`;
+    const c = AUTH_COPY[mode] || AUTH_COPY.password;
+    $('[data-crumb]').innerHTML = ''; $('[data-title]').textContent = mode === 'newpass' ? 'New password' : 'Sign in'; $('[data-subtitle]').textContent = 'Torus business development'; $('[data-actions]').innerHTML = '';
+    const email = mode === 'newpass' ? '' : `<label class="field-label">Work email<input class="field" type="email" name="email" autocomplete="username" required value="${esc(ui.authEmail || '')}"></label>`;
+    const pass = mode === 'password' ? `<label class="field-label">Password<input class="field" type="password" name="password" autocomplete="current-password" required></label>`
+      : mode === 'newpass' ? `<label class="field-label">New password<input class="field" type="password" name="password" autocomplete="new-password" minlength="8" required></label><label class="field-label">Confirm new password<input class="field" type="password" name="confirm" autocomplete="new-password" minlength="8" required></label>` : '';
+    const links = mode === 'password' ? `<p class="signin-links"><button type="button" class="link-btn" data-act="auth-mode" data-mode="reset">Forgot or need to set your password?</button><button type="button" class="link-btn" data-act="auth-mode" data-mode="link">Email me a sign-in link instead</button></p>`
+      : mode === 'newpass' ? '' : `<p class="signin-links"><button type="button" class="link-btn" data-act="auth-mode" data-mode="password">Back to password sign-in</button></p>`;
+    view.innerHTML = `<section class="card signin"><div class="signin-brand"><img src="assets/torus-original-wordmark.png" width="500" height="87" alt="Torus"><span>Mind &amp; Medicine</span></div><h2>${esc(c.h)}</h2><p class="muted">${esc(c.p)}</p>
+      <form class="grid" data-form="auth" data-mode="${esc(mode)}" novalidate>${email}${pass}<span class="err" id="err-auth" role="alert">${esc(msg)}</span>
+      <div><button class="btn primary">${esc(c.btn)}</button></div></form>${links}</section>`;
     $('[data-view] input').focus();
   }
   async function signIn(f, v) {
-    const email = String(v.email || '').trim().toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { $('#err-auth').textContent = 'Enter your work email address.'; f.email.focus(); return; }
-    const btn = f.querySelector('button'); btn.disabled = true;
-    const { error } = await db.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } });
+    const mode = f.dataset.mode || 'password', err = (m) => { $('#err-auth').textContent = m; };
+    const btn = f.querySelector('button.primary');
+    if (mode === 'newpass') {
+      const pw = String(v.password || '');
+      if (pw.length < 8) { err('Use at least 8 characters.'); f.password.focus(); return; }
+      if (pw !== v.confirm) { err('The two passwords don’t match.'); f.confirm.focus(); return; }
+      btn.disabled = true; const { error } = await db.auth.updateUser({ password: pw }); btn.disabled = false;
+      if (error) { err('We couldn’t save that password. Try a longer one, or request a new link.'); return; }
+      ui.recovery = false; toast('Password saved'); return boot();
+    }
+    const email = String(v.email || '').trim().toLowerCase(); ui.authEmail = email;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { err('Enter your work email address.'); f.email.focus(); return; }
+    btn.disabled = true;
+    let error;
+    if (mode === 'password') {
+      if (!v.password) { btn.disabled = false; err('Enter your password.'); f.password.focus(); return; }
+      ({ error } = await db.auth.signInWithPassword({ email, password: v.password }));
+      btn.disabled = false;
+      if (error) { err('That email and password don’t match a Torus team account. Check them, or set your password with the link below.'); f.password.value = ''; f.password.focus(); }
+      return; // a successful sign-in fires onAuthStateChange, which loads the dashboard
+    }
+    const back = location.origin + location.pathname;
+    if (mode === 'link') ({ error } = await db.auth.signInWithOtp({ email, options: { emailRedirectTo: back, shouldCreateUser: false } }));
+    else ({ error } = await db.auth.resetPasswordForEmail(email, { redirectTo: back + '?recovery=1' }));
     btn.disabled = false;
-    if (error) { $('#err-auth').textContent = 'We couldn’t send the link. Check the address and try again in a minute.'; return; }
-    view.innerHTML = `<section class="card signin"><h2>Check your email</h2><p>We sent a sign-in link to <b>${esc(email)}</b>. Open it on this device to continue.</p><button class="btn" data-act="retry">Use a different email</button></section>`;
+    if (error) { err('We couldn’t send the email. Check the address and try again in a minute.'); return; }
+    view.innerHTML = `<section class="card signin"><h2>Check your email</h2><p>If <b>${esc(email)}</b> has a Torus team account, we sent it ${mode === 'link' ? 'a sign-in link' : 'a link to set your password'}. Open it on this device to continue.</p><div><button class="btn" data-act="auth-mode" data-mode="password">Back to sign-in</button></div></section>`;
   }
   function footer() {
     $('[data-foot]').innerHTML = LIVE
@@ -723,6 +1226,7 @@
     try {
       if (!db) await connect();
       if (!session) { footer(); return signInView(); }
+      if (ui.recovery) { footer(); return signInView('', 'newpass'); }
       document.body.classList.remove('signed-out'); footer();
       ui.state = 'loading'; route();
       await loadAll();
