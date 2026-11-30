@@ -17,7 +17,7 @@ window.__calls = [];
 function builder(table) {
   const st = { op: 'select', filters: [], single: false, row: null };
   const api = {
-    select() { if (st.op === 'select') st.op = 'select'; st.returning = true; return api; },
+    select(cols) { if (st.op === 'select') st.op = 'select'; st.returning = true; (window.__selects = window.__selects || []).push([table, cols]); return api; },
     order() { return api; },
     eq(col, val) { st.filters.push([col, val]); return api; },
     in(col, vals) { st.filters.push([col, vals, 'in']); return api; },

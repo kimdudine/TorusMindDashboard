@@ -36,7 +36,7 @@ The three new SVG motifs (orbits, flower, mandala) are original procedural inter
 - Run python scripts/visual_regression.py to verify 10 routes at 1280px and 375px, source logo, page patterns, geometry controls and horizontal overflow. Browser screenshots are stored in docs/screenshots.
 - Run python scripts/func.py for partner CRUD, pipeline, events, settings and forms.
 - Run python scripts/live_test.py for mock Supabase logins, realtime, and IntakeQ counts-only import.
-- The earlier illustrative and self-contained dashboard/visual-preview.html remains a *design study*, not the live CRM. Use index.html to review the real pages.
+- The earlier illustrative and self-contained design study now lives at `docs/design/visual-preview.html` (open it locally). It is not deployed, and it is not the live CRM. Use index.html to review the real pages.
 
 ## Privacy
 Never commit patient data. Public demo mode has fictional data; do not imply that this Vercel deployment is suitable for storing PHI. Verify data contracts, security controls and BAAs before live clinical deployment.
@@ -47,7 +47,7 @@ All work occurs in SacredRebel/TorusMindDashboard-visual, forked from kimdudine/
 ## Public preview safeguards (release patch)
 The Vercel build now writes only `window.TORUS_CONFIG = null` when Supabase is unconfigured. It does not publish the inherited custom `demo/torus-demo.json` dataset into the public `config.js`. Fictional `sample.js` data is used instead. The custom data file is not part of Vercel's `dashboard` output.
 
-The standalone `/visual-preview.html` is served with a strict Content Security Policy. Its two precisely hashed inline scripts are allowed explicitly in `vercel.json`; inline button event handlers were replaced with event listeners so interactions continue to work without permitting arbitrary inline JavaScript. When editing this standalone preview script, regenerate both SHA-256 hashes in the CSP.
+The standalone design study (`docs/design/visual-preview.html`) is no longer served from the dashboard (Nov 29, 2026 security hardening), so the production Content Security Policy no longer allows any inline scripts.
 
 
 ## Visual polish v2 — incremental only

@@ -46,7 +46,7 @@
   /* ---------------- Data layer ---------------- */
   const CFG = window.TORUS_CONFIG || null;
   const LIVE = !!(CFG && CFG.supabaseUrl && CFG.supabaseAnonKey);
-  const SUPABASE_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+  const SUPABASE_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm'; // pinned; update deliberately and re-test
   const EMPTY = () => ({ settings: { openDate: iso(TODAY), staffCost: 50 }, partners: [], touches: [], events: [], counts: [], team: [] });
   let DATA = LIVE ? EMPTY() : window.TORUS_SAMPLE(PACKAGES);
   let db = null, session = null, me = null;
@@ -94,6 +94,16 @@
     team_members: { coll: 'team', key: 'email', from: (r) => ({ email: r.email, name: r.name, role: r.role }), to: (m) => ({ email: m.email.toLowerCase(), name: m.name || '', role: m.role || 'member' }) },
   };
 
+  // Explicit column lists: API responses carry only the fields the screens use (no select *).
+  const COLS = {
+    partners: () => 'id,contact,org,type,activity,specialty,city,phone,status,owner,next_follow_up,next_step,met_at',
+    touches: () => 'id,partner_id,date,method,done_by,outcome,note,hours,cost',
+    events: () => 'id,name,type,activity,date,venue_id,format,attendees,signups,cost,hours' + (EVENT_SCHEDULE_SUPPORTED ? ',start_time,end_time,details' : ''),
+    lead_counts: () => 'id,month,via,source,credit_id,leads,consults,converted,revenue',
+    settings: () => 'open_date,staff_cost',
+    team_members: () => 'email,name,role',
+  };
+
   async function connect() {
     const { createClient } = await import(SUPABASE_JS);
     db = createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' } });
@@ -104,17 +114,17 @@
     db.auth.onAuthStateChange((evt, s) => { const was = !!session; session = s; if (evt === 'PASSWORD_RECOVERY') { ui.recovery = true; return boot(); } if (!!s !== was) boot(); });
   }
   async function loadAll() {
-    const q = (t, order) => db.from(t).select('*').order(order, { ascending: true });
-    const res = await Promise.all([q('partners', 'id'), q('touches', 'date'), q('events', 'date'), q('lead_counts', 'month'), db.from('settings').select('*').eq('id', 1), q('team_members', 'email')]);
+    try{
+      const probe=await db.from('events').select('start_time,end_time,details').limit(1);
+      EVENT_SCHEDULE_SUPPORTED=!probe.error;
+    }catch(_){EVENT_SCHEDULE_SUPPORTED=false;}
+    const q = (t, order) => db.from(t).select(COLS[t]()).order(order, { ascending: true });
+    const res = await Promise.all([q('partners', 'id'), q('touches', 'date'), q('events', 'date'), q('lead_counts', 'month'), db.from('settings').select(COLS.settings()).eq('id', 1), q('team_members', 'email')]);
     const err = res.find((r) => r.error); if (err) throw err.error;
     const [p, t, e, c, s, m] = res.map((r) => r.data || []);
     DATA = { partners: p.map(TABLES.partners.from), touches: t.map(TABLES.touches.from), events: e.map(TABLES.events.from), counts: c.map(TABLES.lead_counts.from),
       settings: s[0] ? { openDate: s[0].open_date, staffCost: +s[0].staff_cost } : EMPTY().settings, team: m.map(TABLES.team_members.from) };
     me = DATA.team.find((x) => x.email === (session.user.email || '').toLowerCase()) || null;
-    try{
-      const probe=await db.from('events').select('start_time,end_time,details').limit(1);
-      EVENT_SCHEDULE_SUPPORTED=!probe.error;
-    }catch(_){EVENT_SCHEDULE_SUPPORTED=false;}
 
   }
   function subscribe() {
@@ -133,7 +143,7 @@
     const T = TABLES[table];
     if (LIVE) {
       const row = T.to(rec); if (table === 'touches' && rec.id) row.id = rec.id;
-      const { data, error } = await db.from(table).upsert(row).select().single();
+      const { data, error } = await db.from(table).upsert(row).select(COLS[table]()).single();
       if (error) throw error; rec = T.from(data);
     } else if (table === 'touches' && !rec.id) rec.id = 'T' + Date.now();
     const list = DATA[T.coll], i = list.findIndex((x) => x[T.key] === rec[T.key]);
@@ -152,7 +162,7 @@
   async function replaceCounts(rows) {
     if (LIVE) {
       const { error } = await db.rpc('replace_lead_counts', { p_rows: rows.map(TABLES.lead_counts.to) }); if (error) throw error;
-      const { data, error: e2 } = await db.from('lead_counts').select('*').order('month'); if (e2) throw e2;
+      const { data, error: e2 } = await db.from('lead_counts').select(COLS.lead_counts()).order('month'); if (e2) throw e2;
       DATA.counts = data.map(TABLES.lead_counts.from);
     } else {
       const pairs = new Set(rows.map((r) => r.month + '|' + r.via));
@@ -244,7 +254,7 @@
   $('[data-nav]').innerHTML = PAGES.map((p) => `<a href="#${p.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[p.icon]}</svg><span>${esc(p.name)}${p.long ? `<span class="sr lbl-long"> (${esc(p.long)})</span>` : ''}</span></a>`).join('');
 
   function toast(msg) { const t = $('[data-toast]'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 3200); }
-  const fail = (err, what) => { console.warn(what, err); toast(`Couldn't ${what}. Check your connection and try again.`); };
+  const fail = (err, what) => { toast(err?.code === '42501' && err?.message ? err.message : `Couldn't ${what}. Check your connection and try again.`); };
   function withState(items, empty, render) {
     if (ui.state === 'loading') return '<div aria-busy="true" aria-label="Loading">' + '<div class="skel"></div>'.repeat(4) + '</div>';
     if (ui.state === 'error') return `<div class="state" role="alert"><p>We couldn't load this. Check your connection, then try again.</p><button class="btn" data-act="retry">Try again</button></div>`;
@@ -506,17 +516,17 @@
       });
       const title=m.toLocaleDateString('en-US',{month:'long',year:'numeric'});
       const formatRow=x=>`<div class="cal-entry"><i class="cal-entry-icon ${x.kind}"></i>
-        <div class="cal-entry-copy"><button type="button" class="cal-entry-link" data-cal-open="${x.kind+":"+x.id}" data-cal-date="${x.date}">${esc(x.label)}</button><small>${esc(x.sub)}</small></div>
+        <div class="cal-entry-copy"><button type="button" class="cal-entry-link" data-cal-open="${esc(x.kind+":"+x.id)}" data-cal-date="${esc(x.date)}">${esc(x.label)}</button><small>${esc(x.sub)}</small></div>
         <button type="button" class="cal-entry-edit" data-act="${x.kind==='event'?'edit-event':'edit-partner'}" data-id="${esc(x.id)}" aria-label="Edit ${esc(x.label)}">Edit</button>
       </div>`;
       const renderCell=c=>`<div role="gridcell" data-cal-cell="${c.key}" class="cal-cell${c.dt.getMonth()!==m.getMonth()?' is-outside':''}${c.key===iso(TODAY)?' is-today':''}${c.key===selected?' is-selected':''}" aria-selected="${c.key===selected}">
         <button class="cal-date" type="button" data-cal-day="${c.key}" aria-label="Select ${esc(c.dt.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}))}, ${c.items.length} scheduled"><span>${c.dt.getDate()}</span><small>${c.items.length||''}</small></button>
-        <div class="cal-items">${c.items.slice(0,mode==='week'?6:3).map(x=>`<button type="button" class="cal-chip ${x.kind}${x.late?' late':''}" data-cal-open="${x.kind+":"+x.id}" data-cal-date="${x.date}" title="${esc(x.label)} — ${esc(x.sub)}"><i></i><span>${esc(x.label)}</span></button>`).join('')}${c.items.length>(mode==='week'?6:3)?`<button type="button" class="cal-more" data-cal-day="${c.key}">+${c.items.length-(mode==='week'?6:3)} more</button>`:''}</div>
+        <div class="cal-items">${c.items.slice(0,mode==='week'?6:3).map(x=>`<button type="button" class="cal-chip ${x.kind}${x.late?' late':''}" data-cal-open="${esc(x.kind+":"+x.id)}" data-cal-date="${esc(x.date)}" title="${esc(x.label)} — ${esc(x.sub)}"><i></i><span>${esc(x.label)}</span></button>`).join('')}${c.items.length>(mode==='week'?6:3)?`<button type="button" class="cal-more" data-cal-day="${c.key}">+${c.items.length-(mode==='week'?6:3)} more</button>`:''}</div>
         <div class="cal-mobile-dots">${c.items.slice(0,4).map(x=>`<i class="${x.kind}"></i>`).join('')}</div>
       </div>`;
       const titleDate=fmt(selected,{weekday:'long',month:'long',day:'numeric'});
       const list=mode==='agenda'
-        ? `<div class="cal-list">${monthItems.length?monthItems.map(x=>`<div class="cal-list-row"><time datetime="${x.date}">${esc(fmt(x.date,{weekday:'short',month:'short',day:'numeric'}))}</time>${formatRow(x)}</div>`).join(''):'<p class="cal-empty">No items scheduled this month.</p>'}</div>`
+        ? `<div class="cal-list">${monthItems.length?monthItems.map(x=>`<div class="cal-list-row"><time datetime="${esc(x.date)}">${esc(fmt(x.date,{weekday:'short',month:'short',day:'numeric'}))}</time>${formatRow(x)}</div>`).join(''):'<p class="cal-empty">No items scheduled this month.</p>'}</div>`
         : `<div class="cal-grid ${mode==='week'?'cal-week-view':''}" role="grid" aria-label="${esc(title)}">
           ${(PREFS.weekStart==='monday'?['Mon','Tue','Wed','Thu','Fri','Sat','Sun']:['Sun','Mon','Tue','Wed','Thu','Fri','Sat']).map(x=>`<div class="cal-weekday" role="columnheader">${x}</div>`).join('')}${cells.map(renderCell).join('')}</div>`;
       return `<section class="calendar-suite" aria-label="Torus calendar">
@@ -585,7 +595,7 @@
           <p class="muted" style="margin-top:var(--space-3)">Patient leads are stored as monthly counts only. Patient details stay in IntakeQ.</p></section>
             <section class="card span-6 settings-card settings-team"><h2>Team</h2><p class="muted" style="margin:var(--space-1) 0 var(--space-4)">Only these emails can sign in and see Torus data.${isAdmin ? '' : ' Ask an admin to add someone.'}</p>
           <div class="rows">${withState(DATA.team, { msg: LIVE ? 'No team members yet.' : 'The team list appears here once the database is connected.' }, (items) => items.map((m) => `<div class="row" style="cursor:default"><span><span class="row-title">${esc(m.name || m.email)}</span><small>${esc(m.email)} · ${esc(m.role)}</small></span>${isAdmin && LIVE && m.email !== session?.user?.email ? `<button class="btn small" data-act="remove-member" data-id="${esc(m.email)}">Remove ${esc(m.name || m.email)}</button>` : ''}</div>`).join(''))}</div>
-          ${LIVE && isAdmin ? `<form class="form-grid" data-form="member" novalidate style="margin-top:var(--space-4)"><label class="field-label">Email<input class="field" type="email" name="email" required aria-describedby="err-email"><span class="err" id="err-email" role="alert"></span></label><label class="field-label">Name<input class="field" name="name"></label><label class="field-label">Role<select class="field" name="role">${opts([['member', 'Member'], ['admin', 'Admin']])}</select></label><div class="full"><button class="btn primary">Add team member</button></div></form>` : ''}</section>
+          ${LIVE && isAdmin ? `<form class="form-grid" data-form="member" novalidate style="margin-top:var(--space-4)"><label class="field-label">Email<input class="field" type="email" name="email" maxlength="254" required aria-describedby="err-email"><span class="err" id="err-email" role="alert"></span></label><label class="field-label">Name<input class="field" name="name" maxlength="120"></label><label class="field-label">Role<select class="field" name="role">${opts([['member', 'Member'], ['admin', 'Admin']])}</select></label><div class="full"><button class="btn primary">Add team member</button></div></form>` : ''}</section>
             <section class="card settings-card settings-integrations">
   <div class="settings-section-head"><span class="settings-eyebrow">Connected workflows</span><h2>Integrations & data safety</h2></div>
   <div class="settings-integrations-list">
@@ -749,17 +759,17 @@
   function partnerForm(p = {}) {
     openDrawer(`<div class="partner-drawer-head"><div class="partner-drawer-kicker"><span class="partner-drawer-dot"></span> Torus · Relationships</div><h2 id="drawer-title">${p.id ? 'Edit ' + esc(p.contact) : 'Add a partner'}</h2><p>Organize the connection, ownership, and next follow-up.</p></div>
       <form class="form-grid partner-form" data-form="partner" data-id="${esc(p.id || '')}" novalidate>
-        <fieldset class="partner-form-section"><legend><span>01</span> Relationship details</legend><div class="partner-field-grid"><label class="field-label full">Contact name<input class="field" name="contact" value="${esc(p.contact)}" required aria-describedby="err-contact"><span class="err" id="err-contact" role="alert"></span></label>
-        <label class="field-label full">Practice / organization<input class="field" name="org" value="${esc(p.org)}" required aria-describedby="err-org"><span class="err" id="err-org" role="alert"></span></label>
+        <fieldset class="partner-form-section"><legend><span>01</span> Relationship details</legend><div class="partner-field-grid"><label class="field-label full">Contact name<input class="field" name="contact" maxlength="200" value="${esc(p.contact)}" required aria-describedby="err-contact"><span class="err" id="err-contact" role="alert"></span></label>
+        <label class="field-label full">Practice / organization<input class="field" name="org" maxlength="200" value="${esc(p.org)}" required aria-describedby="err-org"><span class="err" id="err-org" role="alert"></span></label>
         <label class="field-label">Type<select class="field" name="type">${opts(TYPES, p.type)}</select></label>
         <label class="field-label">BD activity<select class="field" name="activity">${opts(ACTIVITIES.slice(0, 5).map((a) => [a.id, a.long]), p.activity)}</select></label>
-        <label class="field-label">Specialty<input class="field" name="spec" value="${esc(p.spec)}"></label>
-        <label class="field-label">City<input class="field" name="city" value="${esc(p.city)}"></label>
+        <label class="field-label">Specialty<input class="field" name="spec" maxlength="120" value="${esc(p.spec)}"></label>
+        <label class="field-label">City<input class="field" name="city" maxlength="120" value="${esc(p.city)}"></label>
         </div></fieldset><fieldset class="partner-form-section"><legend><span>02</span> Follow-up &amp; ownership</legend><div class="partner-field-grid"><label class="field-label">Status<select class="field" name="status">${opts(ALL_STATUS, p.status || 'Cold')}</select></label>
         <label class="field-label">Owner<select class="field" name="owner">${opts(OWNERS, p.owner || 'Torus team')}</select></label>
         <label class="field-label">Next follow-up<input class="field" type="date" name="next" value="${esc(p.id ? p.next : iso(d(3)))}"></label>
-        <label class="field-label">Phone<input class="field" type="tel" name="phone" value="${esc(p.phone)}"></label>
-        <label class="field-label full">Next step<input class="field" name="nextStep" value="${esc(p.nextStep)}" placeholder="e.g. Send intro letter"></label>
+        <label class="field-label">Phone<input class="field" type="tel" name="phone" maxlength="40" value="${esc(p.phone)}"></label>
+        <label class="field-label full">Next step<input class="field" name="nextStep" maxlength="500" value="${esc(p.nextStep)}" placeholder="e.g. Send intro letter"></label>
         <label class="field-label full">First met at (event)<select class="field" name="metAt"><option value="">Not met at an event</option>${opts(DATA.events.map((x) => [x.id, x.name]), p.metAt)}</select></label>
         </div></fieldset><div class="partner-form-submit">${actions.replace('BUTTON', `<button class="btn primary">${p.id ? 'Save changes' : 'Add partner'}</button>`)}</div></form>`);
   }
@@ -771,10 +781,10 @@
         <label class="field-label">Method<select class="field" name="method">${opts(METHODS, 'Email')}</select></label>
         <label class="field-label">Done by<select class="field" name="by">${opts(OWNERS, p.owner)}</select></label>
         <label class="field-label">Outcome<select class="field" name="outcome">${opts(OUTCOMES, 'Replied')}</select></label>
-        <label class="field-label full">What happened<textarea class="field" name="note" required aria-describedby="err-note" placeholder="One line, no patient details"></textarea><span class="err" id="err-note" role="alert"></span></label>
+        <label class="field-label full">What happened<textarea class="field" name="note" maxlength="2000" required aria-describedby="err-note" placeholder="One line, no patient details"></textarea><span class="err" id="err-note" role="alert"></span></label>
         <label class="field-label">Move to stage<select class="field" name="status">${opts(ALL_STATUS, p.status)}</select></label>
         <label class="field-label">Next follow-up<input class="field" type="date" name="next" value="${iso(d(7))}"></label>
-        <label class="field-label full">Next step<input class="field" name="nextStep" value="${esc(p.nextStep)}"></label>
+        <label class="field-label full">Next step<input class="field" name="nextStep" maxlength="500" value="${esc(p.nextStep)}"></label>
         <label class="field-label">Hours spent<input class="field" type="number" min="0" step="0.25" name="hours" value="0.5"></label>
         <label class="field-label">Cash cost ($)<input class="field" type="number" min="0" step="1" name="cost" value="0"></label>
         ${actions.replace('BUTTON', '<button class="btn primary">Save touch</button>')}</form>`);
@@ -795,7 +805,7 @@
       <form class="form-grid event-form" data-form="event" data-id="${esc(e.id||'')}" novalidate>
         <fieldset class="event-form-section"><legend><span>01</span> Event essentials</legend>
           <div class="event-field-grid">
-            <label class="field-label full">Event title<input class="field" name="name" value="${esc(e.name)}" required placeholder="e.g. Community education evening" aria-describedby="err-name"><span class="err" id="err-name" role="alert"></span></label>
+            <label class="field-label full">Event title<input class="field" name="name" maxlength="200" value="${esc(e.name)}" required placeholder="e.g. Community education evening" aria-describedby="err-name"><span class="err" id="err-name" role="alert"></span></label>
             <label class="field-label">Event date<input class="field" type="date" name="date" value="${esc(e.date||ui.calSelected||iso(d(21)))}" required></label>
             <label class="field-label">Event type<select class="field" name="type">${opts(EVENT_TYPES,e.type)}</select></label>
             <label class="field-label">Format<select class="field" name="format">${opts(['In-person','Virtual (Zoom)'],e.format)}</select></label>
@@ -1032,7 +1042,7 @@
       }
       else if (a === 'import-save') { const n = ui.importAgg.length; t.disabled = true; await replaceCounts(ui.importAgg); ui.importAgg = null; closeDrawer(); location.hash = '#patients'; rerender(); toast(`Saved ${plural(n, 'row')} of counts`); }
       else if (a === 'remove-member') { await remove('team_members', id); rerender(); toast(`${id} removed from the team`); }
-      else if (a === 'sign-out') { await db.auth.signOut(); }
+      else if (a === 'sign-out') { try { localStorage.removeItem(ACTIVE_KEY); } catch (_) {} await db.auth.signOut(); }
       else if (a === 'close') closeDrawer();
       else if (a === 'auth-mode') signInView('', t.dataset.mode);
       else if (a === 'retry') { ui.state = 'ready'; if (LIVE) await boot(); else rerender(); }
@@ -1090,6 +1100,7 @@
     e.preventDefault(); const f = e.target, v = Object.fromEntries(new FormData(f)), kind = f.dataset.form, btn = f.querySelector('button.primary');
     const need = (name, msg) => { const el = $('#err-' + name); if (!String(v[name] || '').trim()) { if (el) el.textContent = msg; f[name].focus(); return true; } if (el) el.textContent = ''; return false; };
     if (kind === 'auth') return signIn(f, v);
+    for (const k of Object.keys(v)) if (typeof v[k] === 'string') v[k] = v[k].trim();
     if (kind === 'import-map') { const map = Object.fromEntries(['date', 'source', 'credit', 'consult', 'pkg'].map((k) => [k, +v[k]])); map.via = v.via; map.viaCol = +v.viaCol; return importPreview(map); }
     try {
       if (btn) btn.disabled = true;
@@ -1120,7 +1131,7 @@
         if (clash) { $('#err-leads').textContent = 'Counts for this month, channel, source and credit already exist. Edit that row instead.'; return; }
         if (f.dataset.id) rec.id = DATA.counts.find((c) => String(c.id) === f.dataset.id).id; else if (!LIVE) rec.id = 'M' + Date.now();
         if (LIVE && f.dataset.id) { const { error } = await db.from('lead_counts').update(TABLES.lead_counts.to(rec)).eq('id', rec.id); if (error) throw error; Object.assign(DATA.counts.find((c) => c.id === rec.id), rec); }
-        else if (LIVE) { const { data, error } = await db.from('lead_counts').insert(TABLES.lead_counts.to(rec)).select().single(); if (error) throw error; DATA.counts.push(TABLES.lead_counts.from(data)); }
+        else if (LIVE) { const { data, error } = await db.from('lead_counts').insert(TABLES.lead_counts.to(rec)).select(COLS.lead_counts()).single(); if (error) throw error; DATA.counts.push(TABLES.lead_counts.from(data)); }
         else { const i = DATA.counts.findIndex((c) => c.id === rec.id); if (i >= 0) DATA.counts[i] = rec; else DATA.counts.push(rec); }
         closeDrawer(); rerender(); toast('Counts saved');
       } else if (kind === 'settings') {
@@ -1151,13 +1162,34 @@
     reset: { h: 'Set or reset your password', p: 'We’ll email you a link to choose a new password for your Torus team account.', btn: 'Email me a password link' },
     newpass: { h: 'Choose a new password', p: 'Use at least 8 characters. You’ll use it with your work email to sign in.', btn: 'Save password' },
   };
+  // Login throttling. Supabase Auth rate-limits sign-in on the server; this adds a growing pause in the
+  // browser after repeated failures, and a cooldown on emailed links.
+  const THROTTLE_KEY = 'torus-auth-throttle';
+  const readThrottle = () => { try { return JSON.parse(localStorage.getItem(THROTTLE_KEY) || '{}'); } catch (_) { return {}; } };
+  const writeThrottle = (t) => { try { localStorage.setItem(THROTTLE_KEY, JSON.stringify(t)); } catch (_) {} };
+  const waitLeft = (field = 'until') => Math.max(0, Math.ceil(((readThrottle()[field] || 0) - Date.now()) / 1000));
+  const noteFailure = () => { const t = readThrottle(); t.fails = (t.fails || 0) + 1; if (t.fails >= 5) t.until = Date.now() + Math.min(15 * 60, 30 * 2 ** (t.fails - 5)) * 1000; writeThrottle(t); };
+  const clearFailures = () => writeThrottle({ mailUntil: readThrottle().mailUntil || 0 });
+  const rateLimited = (error) => error && (error.status === 429 || /rate limit|too many/i.test(error.message || ''));
+  const waitMsg = (s) => `Too many attempts. Try again in ${s >= 60 ? Math.ceil(s / 60) + ' minute' + (s >= 120 ? 's' : '') : s + ' seconds'}.`;
+
+  // Idle sign-out: a session left open on a shared computer ends after 8 hours without use.
+  const IDLE_MS = 8 * 60 * 60 * 1000, ACTIVE_KEY = 'torus-last-active';
+  const lastActive = () => { try { return +localStorage.getItem(ACTIVE_KEY) || 0; } catch (_) { return 0; } };
+  let activeMark = 0;
+  const markActive = () => { const n = Date.now(); if (n - activeMark < 60000) return; activeMark = n; try { localStorage.setItem(ACTIVE_KEY, String(n)); } catch (_) {} };
+  const idleExpired = () => { const t = lastActive(); return !!t && Date.now() - t > IDLE_MS; };
+  async function idleCheck() { if (LIVE && db && session && idleExpired()) { try { localStorage.removeItem(ACTIVE_KEY); } catch (_) {} await db.auth.signOut(); return true; } markActive(); return false; }
+  ['pointerdown', 'keydown'].forEach((ev) => document.addEventListener(ev, () => { if (LIVE && session) idleCheck(); }, { passive: true }));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && LIVE && session) idleCheck(); });
+
   function signInView(msg = '', mode = 'password') {
     document.body.classList.add('signed-out');
     const c = AUTH_COPY[mode] || AUTH_COPY.password;
     $('[data-crumb]').innerHTML = ''; $('[data-title]').textContent = mode === 'newpass' ? 'New password' : 'Sign in'; $('[data-subtitle]').textContent = 'Torus business development'; $('[data-actions]').innerHTML = '';
-    const email = mode === 'newpass' ? '' : `<label class="field-label">Work email<input class="field" type="email" name="email" autocomplete="username" required value="${esc(ui.authEmail || '')}"></label>`;
-    const pass = mode === 'password' ? `<label class="field-label">Password<input class="field" type="password" name="password" autocomplete="current-password" required></label>`
-      : mode === 'newpass' ? `<label class="field-label">New password<input class="field" type="password" name="password" autocomplete="new-password" minlength="8" required></label><label class="field-label">Confirm new password<input class="field" type="password" name="confirm" autocomplete="new-password" minlength="8" required></label>` : '';
+    const email = mode === 'newpass' ? '' : `<label class="field-label">Work email<input class="field" type="email" name="email" maxlength="254" autocomplete="username" required value="${esc(ui.authEmail || '')}"></label>`;
+    const pass = mode === 'password' ? `<label class="field-label">Password<input class="field" type="password" name="password" maxlength="200" autocomplete="current-password" required></label>`
+      : mode === 'newpass' ? `<label class="field-label">New password<input class="field" type="password" name="password" maxlength="200" autocomplete="new-password" minlength="8" required></label><label class="field-label">Confirm new password<input class="field" type="password" name="confirm" maxlength="200" autocomplete="new-password" minlength="8" required></label>` : '';
     const links = mode === 'password' ? `<p class="signin-links"><button type="button" class="link-btn" data-act="auth-mode" data-mode="reset">Forgot or need to set your password?</button><button type="button" class="link-btn" data-act="auth-mode" data-mode="link">Email me a sign-in link instead</button></p>`
       : mode === 'newpass' ? '' : `<p class="signin-links"><button type="button" class="link-btn" data-act="auth-mode" data-mode="password">Back to password sign-in</button></p>`;
     view.innerHTML = `<section class="card signin"><div class="signin-brand"><img src="assets/torus-original-wordmark.png" width="500" height="87" alt="Torus"><span>Mind &amp; Medicine</span></div><h2>${esc(c.h)}</h2><p class="muted">${esc(c.p)}</p>
@@ -1177,20 +1209,25 @@
       ui.recovery = false; toast('Password saved'); return boot();
     }
     const email = String(v.email || '').trim().toLowerCase(); ui.authEmail = email;
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { err('Enter your work email address.'); f.email.focus(); return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254) { err('Enter your work email address.'); f.email.focus(); return; }
+    const left = waitLeft(mode === 'password' ? 'until' : 'mailUntil'); if (left) { err(waitMsg(left)); return; }
     btn.disabled = true;
     let error;
     if (mode === 'password') {
       if (!v.password) { btn.disabled = false; err('Enter your password.'); f.password.focus(); return; }
       ({ error } = await db.auth.signInWithPassword({ email, password: v.password }));
       btn.disabled = false;
-      if (error) { err('That email and password don’t match a Torus team account. Check them, or set your password with the link below.'); f.password.value = ''; f.password.focus(); }
+      if (rateLimited(error)) { err('Too many sign-in attempts. Wait a few minutes, then try again.'); f.password.value = ''; return; }
+      if (error) { noteFailure(); const w = waitLeft(); err(w ? waitMsg(w) : 'That email and password don’t match a Torus team account. Check them, or set your password with the link below.'); f.password.value = ''; f.password.focus(); return; }
+      clearFailures(); markActive();
       return; // a successful sign-in fires onAuthStateChange, which loads the dashboard
     }
     const back = location.origin + location.pathname;
     if (mode === 'link') ({ error } = await db.auth.signInWithOtp({ email, options: { emailRedirectTo: back, shouldCreateUser: false } }));
     else ({ error } = await db.auth.resetPasswordForEmail(email, { redirectTo: back + '?recovery=1' }));
     btn.disabled = false;
+    writeThrottle({ ...readThrottle(), mailUntil: Date.now() + 60000 }); // one emailed link a minute
+    if (rateLimited(error)) { err('Too many emails requested. Wait a few minutes, then try again.'); return; }
     if (error) { err('We couldn’t send the email. Check the address and try again in a minute.'); return; }
     view.innerHTML = `<section class="card signin"><h2>Check your email</h2><p>If <b>${esc(email)}</b> has a Torus team account, we sent it ${mode === 'link' ? 'a sign-in link' : 'a link to set your password'}. Open it on this device to continue.</p><div><button class="btn" data-act="auth-mode" data-mode="password">Back to sign-in</button></div></section>`;
   }
@@ -1219,12 +1256,13 @@
           const res = aggregateRows(rows.slice(1), map);
           DATA.counts = res.out.map((c, i) => ({ ...c, id: 'U' + i }));
           ui.demoInfo = { file: demo.csv, patients: res.patients, rows: res.out.length, unmatched: res.unmatched, months: [...new Set(res.out.map((c) => c.month))].sort() };
-        } catch (err) { console.warn('sample upload failed', err); ui.demoInfo = { error: true, file: demo.csv }; }
+        } catch (_) { ui.demoInfo = { error: true, file: demo.csv }; }
       }
       footer(); route(); return;
     }
     try {
       if (!db) await connect();
+      if (session && await idleCheck()) return; // signed out for inactivity; onAuthStateChange shows sign-in
       if (!session) { footer(); return signInView(); }
       if (ui.recovery) { footer(); return signInView('', 'newpass'); }
       document.body.classList.remove('signed-out'); footer();
@@ -1233,7 +1271,7 @@
       if (!me) { document.body.classList.add('signed-out'); view.innerHTML = `<section class="card signin"><h2>You're signed in, but not on the Torus team list</h2><p class="muted">Ask a Torus admin to add ${esc(session.user.email)} in Settings, then reload this page.</p><button class="btn" data-act="sign-out">Sign out</button></section>`; return; }
       ui.state = 'ready'; route();
       if (!boot.subscribed) { subscribe(); boot.subscribed = true; }
-    } catch (err) { console.warn(err); ui.state = 'error'; route(); }
+    } catch (_) { ui.state = 'error'; route(); }
   }
   await boot();
 })();

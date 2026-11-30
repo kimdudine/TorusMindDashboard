@@ -1,3 +1,15 @@
 __pycache__/
 .DS_Store
 ~$*.xlsx
+
+# Generated at build time from env vars (scripts/write-config.mjs). Never commit.
+dashboard/config.js
+
+# Secrets and local env files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.vercel/
+node_modules/

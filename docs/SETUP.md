@@ -50,7 +50,7 @@ Optional: add a custom domain such as `bd.torusmedicine.com` under Project → S
 ## Live setup as of Nov 28, 2026 (already done)
 
 - **Supabase project:** `syiodrglduspjdoiwafe` (East US). `schema.sql` and the event-schedule migration are applied, the 13 playbook partners and the Nov 17 IntakeQ monthly counts are loaded, and the opening date is Sep 9, 2026.
-- **Vercel:** no env vars needed. `scripts/write-config.mjs` falls back to this project's URL and publishable key. Set `SUPABASE_URL` / `SUPABASE_ANON_KEY` to point at another project, or `TORUS_DEMO_MODE=1` for a demo deployment.
+- **Vercel:** no env vars needed. `scripts/write-config.mjs` falls back to this project's URL and **publishable** key (public by design; row-level security protects the data). Set `SUPABASE_URL` / `SUPABASE_ANON_KEY` per environment to point at another project. The build stops if the key is a secret/service_role key, and production never deploys in demo mode. `TORUS_DEMO_MODE=1` works for previews only.
 - **Team accounts:** created and email-confirmed for kim.dudine@gmail.com and docshari@ (admins), info@ and abennett@torusmedicine.com (members).
 
 ### Passwords
@@ -72,7 +72,12 @@ In Authentication → URL Configuration, set **Site URL** to the Vercel URL and 
 
 ### Adding someone later
 
-Add their email in Settings → Team (admins only), then create their account in Supabase (Authentication → Users → Add user → Create new user, with "Auto confirm" ticked). Self-service sign-up with email verification comes later and needs custom SMTP first.
+**Order matters:** sign-up is closed in the database, so an account can only be created for an email that is already on the team list.
+
+1. Add their email in Settings → Team (admins only).
+2. Then create their account in Supabase (Authentication → Users → Add user → Create new user, with "Auto confirm" ticked).
+
+If step 2 says "Database error saving new user", the email isn't on the team list yet. To remove someone, delete their user in Authentication → Users and remove them from the team list. The database always keeps at least one admin.
 
 ## Weekly routine (live mode)
 
@@ -85,7 +90,8 @@ Add their email in Settings → Team (admins only), then create their account in
 ## Local preview
 
 ```bash
-python3 -m http.server 4173 --directory dashboard   # http://localhost:4173 (demo mode)
+npm run dev                                         # http://localhost:4173 (demo mode; writes dashboard/config.js, which is never committed)
+npm run check                                       # secret scan (also runs on every Vercel build)
 python3 scripts/shoot.py && python3 scripts/func.py # screenshots + click-through checks
 ```
 
@@ -93,3 +99,48 @@ python3 scripts/shoot.py && python3 scripts/func.py # screenshots + click-throug
 ## Optional V6 event schedule fields
 
 For live event start time, end time and logistics notes, a Torus Supabase administrator must execute `supabase/migrations/20261117_event_schedule.sql` against the correct instance after review. This adds three nullable/backward-compatible event columns. V6 feature-detects them and hides those inputs on older schemas, preserving existing data and event functionality. The dashboard does not run migrations from the browser. These fields do **not** establish a Google Calendar or Google Sheets connection.
+
+
+## Security and go-live (Nov 29, 2026)
+
+**Status (Nov 29, 2026):** the code, header and build changes are deployed. The database part (`supabase/migrations/20261129_security_hardening.sql`) is waiting for approval to be applied. Until then, the original team-only row-level security is what protects the data.
+
+### What is enforced
+
+- **Data access:** every table has row-level security. Only signed-in users whose **confirmed** email is on `team_members` can read or write. Visitors who aren't signed in get nothing. Only admins change the team list, and the last admin can't be removed or demoted. The team checks live in a `private` schema that the API doesn't expose. See `supabase/migrations/20261129_security_hardening.sql`.
+- **Sign-up:** closed in the database. A trigger on `auth.users` rejects any new account whose email isn't on the team list.
+- **Input:** the database rejects malformed IDs, unknown activities, oversized text and out-of-range numbers. The forms trim input and cap field lengths to match. All queries go through supabase-js (parameterized), and all user text is HTML-escaped before display.
+- **API responses:** each query names its columns (no `select *`).
+- **Sessions:** the Supabase session (PKCE flow) is kept in the browser and refreshed automatically. It signs out after 8 hours without use, and on Sign out.
+- **Login:**
+  - Supabase rate-limits sign-in on the server.
+  - The browser adds a growing lockout after 5 failed passwords.
+  - Emailed links are limited to one a minute.
+- **Headers (`vercel.json`):**
+  - a strict CSP (no inline scripts, Supabase plus the pinned supabase-js from jsDelivr only)
+  - HSTS (Vercel also redirects HTTP to HTTPS)
+  - `nosniff`, a referrer policy and a permissions policy
+  - cross-origin opener and resource policies
+  - `noindex`
+  - `no-store` on `index.html` and `config.js`
+- **Secrets:** only the publishable key reaches the browser. `scripts/check-secrets.mjs` fails the build if a secret key or token appears in the repo or the served files. A scan of all Git history on all four branches (Nov 29, 2026) found no secret keys; the only key ever committed is the publishable key, so nothing needed rotating. **If a secret or service_role key is ever exposed:** rotate it in Supabase → Project Settings → API Keys, then update Vercel env vars and redeploy.
+- **No server code:** the site is static (no Vercel API routes). Every data request is authorized by Supabase on the server with the user's token and row-level security.
+
+### Connecting the client's domain and Webflow site
+
+1. **Vercel → Project → Settings → Domains:** add `bd.torusmedicine.com`. Jen adds the CNAME record Vercel shows in Webflow/DNS. Set the `.vercel.app` domain to redirect to it.
+2. **Supabase → Authentication → URL Configuration:**
+   - **Site URL:** `https://bd.torusmedicine.com`
+   - **Redirect URLs:** `https://bd.torusmedicine.com/**`, and keep the `.vercel.app` URL until the domain works.
+3. **Webflow:** link to `https://bd.torusmedicine.com` (for example a "Team login" button). Embedding in an iframe is already allowed from `torusmedicine.com` and `www.torusmedicine.com` (`frame-ancestors` in `vercel.json`). To allow another site, such as a `*.webflow.io` staging domain, add it to that same line.
+4. **CORS:** the dashboard serves no API, and its files only answer cross-origin reads from `https://bd.torusmedicine.com` (the `Access-Control-Allow-Origin` line in `vercel.json`). If the domain changes, change that one value.
+
+### Supabase dashboard settings to confirm (not reachable from code)
+
+These live in Authentication settings:
+
+- **Sign In / Providers:** turn off "Allow new users to sign up" (belt and braces; the database already blocks it) and anonymous sign-ins.
+- **Attack Protection:** turn on leaked-password protection (Pro plan) and a CAPTCHA if you want bot protection on the sign-in form.
+- **Rate Limits:** keep the defaults or lower them.
+
+The project has no storage buckets. If one is added later, keep it private.

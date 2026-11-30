@@ -1,12 +1,13 @@
 {
   "name": "torus-bd-dashboard",
   "private": true,
-  "version": "1.0.0",
-  "description": "Torus Mind & Medicine BD dashboard and referral CRM. Static site, no dependencies.",
+  "version": "1.1.0",
+  "description": "Torus Mind & Medicine BD dashboard and referral CRM. Static site; no npm dependencies.",
   "type": "module",
   "scripts": {
-    "build": "node scripts/write-config.mjs",
-    "dev": "python3 -m http.server 4173 --directory dashboard"
+    "build": "node scripts/write-config.mjs && node scripts/check-secrets.mjs",
+    "check": "node scripts/check-secrets.mjs",
+    "dev": "TORUS_DEMO_MODE=1 node scripts/write-config.mjs && python3 -m http.server 4173 --bind 127.0.0.1 --directory dashboard"
   },
-  "engines": { "node": ">=18" }
+  "engines": { "node": ">=22" }
 }
