@@ -103,7 +103,13 @@ For live event start time, end time and logistics notes, a Torus Supabase admini
 
 ## Security and go-live (Nov 29, 2026)
 
-**Status (Nov 29, 2026):** the code, header and build changes are deployed. The database part (`supabase/migrations/20261129_security_hardening.sql`) is waiting for approval to be applied. Until then, the original team-only row-level security is what protects the data.
+**Status (Nov 30, 2026):** everything below is live except the database sign-up block. Section 5 of `supabase/migrations/20261129_security_hardening.sql` (the `torus_only_team_signups` trigger) is waiting for approval to be applied. Until it is, turn off "Allow new users to sign up" in Supabase. Accounts that aren't on the team list can't see any data either way.
+
+Tested on the live database (Nov 30, all writes rolled back):
+- All four team members can read and edit all partners, counts and settings.
+- Only admins can change the team list, and the last admin can't be removed.
+- A signed-in stranger sees nothing, and anonymous visitors are refused.
+- Oversized text, malformed IDs and bad imports are rejected.
 
 ### What is enforced
 
