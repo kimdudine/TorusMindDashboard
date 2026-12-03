@@ -1,5 +1,6 @@
 """V4 Torus UX tests. Fictional data only; no production Supabase keys."""
 import asyncio,functools,http.server,threading
+from datetime import datetime
 from pathlib import Path
 from playwright.async_api import async_playwright
 ROOT=Path(__file__).resolve().parent.parent
@@ -16,6 +17,8 @@ async def main():
       for width in (1440,1024,375):
         context=await browser.new_context(viewport={'width':width,'height':900},accept_downloads=True)
         page=await context.new_page()
+        # These checks use November 2026 dates, so pin the page clock to that month.
+        await page.clock.set_system_time(datetime(2026, 11, 20, 10, 0))
         page.on('pageerror',lambda e:errors.append(str(e)))
         await page.route('**/config.js',lambda r:r.fulfill(body='window.TORUS_CONFIG=null;',content_type='application/javascript'))
         await page.goto(base+'#today')

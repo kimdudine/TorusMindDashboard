@@ -4,6 +4,8 @@ Business development dashboard and referral CRM for Torus Mind & Medicine (Stuar
 
 > **Status:** Deploys to Vercel from this repo and is **live**: it connects to Torus's Supabase project (`syiodrglduspjdoiwafe`) and shows a sign-in screen before the dashboard. Team members sign in with email + password (an email sign-in link and a set/reset-password link are fallbacks). Vercel env vars `SUPABASE_URL` / `SUPABASE_ANON_KEY` override the built-in project; `TORUS_DEMO_MODE=1` forces demo mode. See [docs/SETUP.md](docs/SETUP.md).
 
+**Handing over or going live?** Start with `docs/HANDOVER.md`.
+
 ## Sign-in and team accounts (Nov 2026)
 
 - **Design:** this `main` now carries the final visual design from [SacredRebel/TorusMindDashboard-visual](https://github.com/SacredRebel/TorusMindDashboard-visual) (Experience V9 brand finish). The previous `main` is preserved in `backup/pre-visual-fork-2026-11-28`.

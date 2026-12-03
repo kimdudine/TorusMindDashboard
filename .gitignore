@@ -4,6 +4,7 @@ __pycache__/
 
 # Generated at build time from env vars (scripts/write-config.mjs). Never commit.
 dashboard/config.js
+dashboard/_headers
 
 # Secrets and local env files
 .env

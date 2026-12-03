@@ -1,4 +1,5 @@
 """Experience v3 functional/visual regression, fictional data only."""
+from datetime import datetime
 import os, asyncio, threading, functools, http.server, csv
 from pathlib import Path
 from playwright.async_api import async_playwright
@@ -15,6 +16,8 @@ async def run():
       for width in (1440,375):
         ctx=await browser.new_context(viewport={'width':width,'height':900},accept_downloads=True)
         page=await ctx.new_page()
+        # The checks below use November 2026 dates, so pin the page clock to that month.
+        await page.clock.set_system_time(datetime(2026, 11, 20, 10, 0))
         errors=[]
         page.on('pageerror',lambda e: errors.append(str(e)))
         await page.route('**/config.js',lambda r:r.fulfill(body='window.TORUS_CONFIG=null;',content_type='application/javascript'))
@@ -53,8 +56,9 @@ async def run():
         assert await page.locator('[data-drawer]').is_hidden(),'event drawer closes'
         assert await page.get_by_text('Fictional Calendar QA Gathering').count()>0,'new event shown'
         # Open existing day agenda direct editor and persist an updated date.
-        row=page.locator('.cal-day-panel .cal-entry').filter(has_text='Fictional Calendar QA Gathering')
-        await row.locator('.cal-entry-edit').click()
+        # Day agenda entries are expandable cards (v7 design); open the card, then Edit details.
+        await page.locator('.cal-day-panel .cal-appointment-trigger').filter(has_text='Fictional Calendar QA Gathering').click()
+        await page.locator('.cal-day-panel').get_by_role('button', name='Edit details').click()
         assert await page.locator('[data-form="event"] [name="name"]').input_value()=='Fictional Calendar QA Gathering'
         await page.locator('[data-form="event"] [name="date"]').fill('2026-11-23')
         await page.locator('[data-form="event"] button.primary').click()
@@ -69,9 +73,10 @@ async def run():
         future=page.locator('.cal-cell').filter(has=page.locator('.cal-chip.follow')).first
         date=await future.locator('.cal-date').get_attribute('data-cal-day')
         await future.locator('.cal-date').click()
-        follow=page.locator('.cal-day-panel .cal-entry').filter(has=page.locator('.cal-entry-icon.follow')).first
-        original=await follow.locator('.cal-entry-copy button').inner_text()
-        await follow.locator('.cal-entry-edit').click()
+        follow=page.locator('.cal-day-panel .cal-appointment').filter(has=page.locator('.cal-appointment-dot.follow')).first
+        original=await follow.locator('.cal-appointment-title strong').inner_text()
+        await follow.locator('.cal-appointment-trigger').click()
+        await page.locator('.cal-day-panel').get_by_role('button', name='Edit details').click()
         assert await page.locator('[data-form="partner"]').count()==1
         await page.locator('[data-form="partner"] [name="next"]').fill('2026-11-25')
         await page.locator('[data-form="partner"] button.primary').click()

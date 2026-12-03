@@ -1,4 +1,6 @@
-// Runs on Vercel at deploy time (vercel.json buildCommand). Writes dashboard/config.js from env vars.
+// Runs at deploy time on Vercel (vercel.json buildCommand) or Cloudflare Pages (same build command).
+// Writes dashboard/config.js from env vars; on Cloudflare Pages it also writes dashboard/_headers from vercel.json,
+// so both hosts send the same security headers.
 //
 // Keys: the browser only ever gets the Supabase project URL and the PUBLISHABLE (anon) key. That key is
 // public by design; row-level security (supabase/schema.sql + migrations) is what protects the data.
@@ -16,8 +18,11 @@ import { fileURLToPath } from 'node:url';
 const DEFAULT_URL = 'https://syiodrglduspjdoiwafe.supabase.co';
 const DEFAULT_KEY = 'sb_publishable_K-iILkvafuvFFpxymJFU_g_WFoFeqDO';
 
-const env = process.env.VERCEL_ENV || (process.env.VERCEL ? 'preview' : 'local'); // production | preview | development | local
-const onVercel = !!process.env.VERCEL;
+const onCloudflare = !!process.env.CF_PAGES;
+const onVercel = !!process.env.VERCEL || onCloudflare; // any deployed build
+const env = process.env.VERCEL_ENV
+  || (onCloudflare ? ((process.env.CF_PAGES_BRANCH || '') === (process.env.TORUS_PRODUCTION_BRANCH || 'main') ? 'production' : 'preview') : '')
+  || (process.env.VERCEL ? 'preview' : 'local'); // production | preview | development | local
 const forceDemo = process.env.TORUS_DEMO_MODE === '1';
 const fail = (msg) => { console.error(`[torus] BUILD STOPPED: ${msg}`); process.exit(1); };
 
@@ -50,3 +55,12 @@ const cfg = live ? JSON.stringify({ supabaseUrl: url, supabaseAnonKey: key }) : 
 const out = fileURLToPath(new URL('../dashboard/config.js', import.meta.url));
 writeFileSync(out, `/* Generated at build time (${env}). ${live ? 'LIVE: Supabase connected.' : 'DEMO: sample data.'} Do not commit. */\nwindow.TORUS_CONFIG = ${cfg};\n${!live && demoCfg ? `window.TORUS_DEMO = ${JSON.stringify(demoCfg)};\n` : ''}`);
 console.log(`[torus] config.js written for ${env}: ${live ? 'live (' + url + ')' : 'demo mode'}`);
+
+// Cloudflare Pages reads headers from a _headers file in the output folder. Build it from vercel.json (one source of truth).
+if (onCloudflare) {
+  const vercel = JSON.parse(readFileSync(fileURLToPath(new URL('../vercel.json', import.meta.url)), 'utf8'));
+  const toPath = (src) => (src === '/(.*)' ? '/*' : src);
+  const body = vercel.headers.map((h) => `${toPath(h.source)}\n${h.headers.map((x) => `  ${x.key}: ${x.value}`).join('\n')}`).join('\n\n') + '\n';
+  writeFileSync(fileURLToPath(new URL('../dashboard/_headers', import.meta.url)), body);
+  console.log('[torus] _headers written for Cloudflare Pages');
+}

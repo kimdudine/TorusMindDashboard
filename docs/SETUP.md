@@ -103,13 +103,14 @@ For live event start time, end time and logistics notes, a Torus Supabase admini
 
 ## Security and go-live (Nov 29, 2026)
 
-**Status (Nov 30, 2026):** everything below is live except the database sign-up block. Section 5 of `supabase/migrations/20261129_security_hardening.sql` (the `torus_only_team_signups` trigger) is waiting for approval to be applied. Until it is, turn off "Allow new users to sign up" in Supabase. Accounts that aren't on the team list can't see any data either way.
-
-Tested on the live database (Nov 30, all writes rolled back):
+**Status (Dec 2, 2026):** everything below is live, including the database sign-up block. Tested on the live database (all test writes rolled back):
 - All four team members can read and edit all partners, counts and settings.
 - Only admins can change the team list, and the last admin can't be removed.
 - A signed-in stranger sees nothing, and anonymous visitors are refused.
+- An email that isn't on the team list can't create an account.
 - Oversized text, malformed IDs and bad imports are rejected.
+
+The production site (https://torusmind.vercel.app) was also checked in a real signed-in browser: it serves every security header, loads the live data with no console errors, and saves changes.
 
 ### What is enforced
 
@@ -140,6 +141,19 @@ Tested on the live database (Nov 30, all writes rolled back):
    - **Redirect URLs:** `https://bd.torusmedicine.com/**`, and keep the `.vercel.app` URL until the domain works.
 3. **Webflow:** link to `https://bd.torusmedicine.com` (for example a "Team login" button). Embedding in an iframe is already allowed from `torusmedicine.com` and `www.torusmedicine.com` (`frame-ancestors` in `vercel.json`). To allow another site, such as a `*.webflow.io` staging domain, add it to that same line.
 4. **CORS:** the dashboard serves no API, and its files only answer cross-origin reads from `https://bd.torusmedicine.com` (the `Access-Control-Allow-Origin` line in `vercel.json`). If the domain changes, change that one value.
+
+### Hosting on Cloudflare Pages instead of Vercel (optional)
+
+Vercel's free Hobby plan is for non-commercial use, so production needs Vercel Pro or another host. To use Cloudflare Pages (free, commercial use allowed):
+
+1. Cloudflare → Workers & Pages → Create → Pages → connect the GitHub repo.
+2. Use these build settings:
+   - **Production branch:** `main`
+   - **Build command:** `node scripts/write-config.mjs && node scripts/check-secrets.mjs`
+   - **Output directory:** `dashboard`
+   - **Environment variable:** `NODE_VERSION` = `22`
+3. The build writes `dashboard/_headers` from `vercel.json`, so Cloudflare sends the same security headers. Production never deploys in demo mode.
+4. Add `bd.torusmedicine.com` under Custom domains, then do step 2 of "Connecting the client's domain" above with that URL.
 
 ### Supabase dashboard settings to confirm (not reachable from code)
 
